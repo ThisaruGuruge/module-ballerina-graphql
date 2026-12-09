@@ -1,1316 +1,1088 @@
 # Specification: Ballerina GraphQL Library
 
-_Authors_: [@aashikam](https://github.com/aashikam) [@DimuthuMadushan](https://github.com/DimuthuMadushan) [@MohamedSabthar](https://github.com/MohamedSabthar) [@Nuvindu](https://github.com/Nuvindu) [@ThisaruGuruge](https://github.com/ThisaruGuruge) \
-_Reviewers_: [@DimuthuMadushan](https://github.com/DimuthuMadushan) [@ldclakmal](https://github.com/ldclakmal) [@MohamedSabthar](https://github.com/MohamedSabthar) [@shafreenAnfar](https://github.com/shafreenAnfar) [@ThisaruGuruge](https://github.com/ThisaruGuruge) \
+_Owners_: @shafreenAnfar @ThisaruGuruge @DimuthuMadushan @MohamedSabthar \
+_Reviewers_: \
 _Created_: 2022/01/06 \
-_Updated_: 2026/11/17 \
+_Updated_: 2026/12/09 \
 _Edition_: Swan Lake \
 _GraphQL Specification_: [October 2021](https://spec.graphql.org/October2021/)
 
 ## Introduction
 
-This is the specification for the GraphQL package of the [Ballerina language](https://ballerina.io), which provides GraphQL server functionalities to produce GraphQL APIs and GraphQL client functionalities to communicate with GraphQL APIs.
+This is the specification of the `ballerina/graphql` library of the [Ballerina language](https://ballerina.io). The library provides a GraphQL server, which produces GraphQL APIs from Ballerina service declarations, and a GraphQL client, which communicates with GraphQL APIs.
 
-The GraphQL library specification has evolved and may continue to evolve in the future. The released versions of the specification can be found under the relevant GitHub tag.
+The specification describes the observable behaviour of the library. An implementation of the library conforms to the specification when it behaves as specified. Any deviation from the specification is a bug. Behaviour that the specification does not cover is a gap in the specification and is reported as a bug.
 
-If you have any feedback or suggestions about the library, start a discussion via a [GitHub issue](https://github.com/ballerina-platform/ballerina-standard-library/issues) or in the [Discord server](https://discord.gg/ballerinalang). Based on the outcome of the discussion, the specification and implementation can be updated. Community feedback is always welcome. Any accepted proposal, which affects the specification is stored under `/docs/proposals`. Proposals under discussion can be found with the label `type/proposal` on GitHub.
+The released versions of the specification are available under the corresponding Git tags of the library repository. Changes to observable behaviour are recorded in the `changelog.md` of the library.
 
-The conforming implementation of the specification is released and included in the distribution. Any deviation from the specification is considered a bug.
+### Notation
+
+The key words MUST, MUST NOT, REQUIRED, SHALL, SHALL NOT, SHOULD, SHOULD NOT, RECOMMENDED, MAY and OPTIONAL are interpreted as described in [RFC 2119](https://www.rfc-editor.org/rfc/rfc2119) and [RFC 8174](https://www.rfc-editor.org/rfc/rfc8174) when, and only when, they appear in all capitals. Sentences that state behaviour in the present tense, without these key words, are also normative.
+
+The overview, notes and examples are informative. An example is placed under an `Example:` heading or introduced by "For example". Behaviour that is deliberately left open is marked _implementation-defined_ (the implementation chooses the behaviour) or _unspecified_ (users MUST NOT rely on the behaviour).
 
 ## Contents
 
-1. [Overview](#1-overview)
-2. [Components](#2-components)
-    * 2.1 [Listener](#21-listener)
-        * 2.1.1 [HTTP Listener](#211-http-listener)
-        * 2.1.2 [WebSocket Listener](#212-websocket-listener)
-        * 2.1.3 [Initializing the Listener Using Port Number](#213-initializing-the-listener-using-port-number)
-        * 2.1.4 [Initializing the Listener using an HTTP Listener](#214-initializing-the-listener-using-an-http-listener)
-        * 2.1.5 [Listener Configuration](#215-listener-configuration)
-    * 2.2 [Service](#22-service)
-        * 2.2.1 [Service Type](#221-service-type)
-        * 2.2.2 [Service Base Path](#222-service-base-path)
-        * 2.2.3 [Service Declaration](#223-service-declaration)
-        * 2.2.4 [Service Object Declaration](#224-service-object-declaration)
-        * 2.2.5 [Service Configuration](#225-service-configuration)
-    * 2.3 [Parser](#23-parser)
-    * 2.4 [Engine](#24-engine)
-    * 2.5 [Client](#25-client)
-        * 2.5.1 [Initializing the Client](#251-initializing-the-client)
-        * 2.5.2 [Executing Operations](#252-executing-operations)
-            * 2.5.2.1 [The `query()` Method](#2521-the-query-method)
-            * 2.5.2.2 [The `mutate()` Method](#2522-the-mutate-method)
-            * 2.5.2.3 [The `subscribe()` Method](#2523-the-subscribe-method)
-            * 2.5.2.4 [The `close()` Method](#2524-the-close-method)
-            * 2.5.2.5 [The `execute()` Method (Deprecated)](#2525-the-execute-method-deprecated)
-        * 2.5.3 [Client Data Binding](#253-client-data-binding)
-        * 2.5.4 [Client Configuration](#254-client-configuration)
-            * 2.5.4.1 [Subscription Configuration](#2541-subscription-configuration)
-3. [Schema Generation](#3-schema-generation)
-    * 3.1 [Root Types](#31-root-types)
-        * 3.1.1 [The `Query` Type](#311-the-query-type)
-        * 3.1.2 [The `Mutation` Type](#312-the-mutation-type)
-        * 3.1.3 [The `Subscription` Type](#313-the-subscription-type)
-    * 3.2 [Wrapping Types](#32-wrapping-types)
-        * 3.2.1 [`NON_NULL` Type](#321-non_null-type)
-        * 3.2.2 [`LIST` Type](#322-list-type)
-    * 3.3 [Resource Methods](#33-resource-methods)
-        * 3.3.1 [Resource Accessor](#331-resource-accessor)
-        * 3.3.2 [Resource Name](#332-resource-name)
-        * 3.3.3 [Hierarchical Resource Path](#333-hierarchical-resource-path)
-    * 3.4 [Remote Methods](#34-remote-methods)
-        * 3.4.1 [Remote Method Name](#341-remote-method-name)
-    * 3.5 [Documentation](#35-documentation)
-4. [Types](#4-types)
-    * 4.1 [Scalars](#41-scalars)
-        * 4.1.1 [Int](#411-int)
-        * 4.1.2 [Float](#412-float)
-        * 4.1.3 [String](#413-string)
-        * 4.1.4 [Boolean](#414-boolean)
-        * 4.1.5 [ID](#415-id)
-    * 4.2 [Objects](#42-objects)
-        * 4.2.1 [Record Type as Object](#421-record-type-as-object)
-        * 4.2.2 [Service Type as Object](#422-service-type-as-object)
-    * 4.3 [Unions](#43-unions)
-    * 4.4 [Enums](#44-enums)
-    * 4.5 [Input Types](#45-input-types)
-        * 4.5.1 [Input Union Types](#451-input-union-types)
-        * 4.5.2 [Input Objects](#452-input-objects)
-        * 4.5.3 [Default Values](#453-default-values)
-    * 4.6 [Interfaces](#46-interfaces)
-        * 4.6.1 [Interfaces Implementing Interfaces](#461-interfaces-implementing-interfaces)
-5. [Directives](#5-directives)
-   * 5.1 [@skip](#51-skip)
-   * 5.2 [@include](#52-include)
-   * 5.3 [@deprecated](#53-deprecated)
-6. [Errors](#6-errors)
-    * 6.1 [Error Detail Record](#61-error-detail-record)
-        * 6.1.1 [Message](#611-message)
-        * 6.1.2 [Locations](#612-locations)
-        * 6.1.3 [Path](#613-path)
-    * 6.2 [Service Error Handling](#62-service-error-handling)
-        * 6.2.1 [Returning Errors](#621-returning-errors)
-        * 6.2.2 [Returning Errors and Nil Values](#622-returning-errors-and-nil-values)
-        * 6.2.3 [Returning Errors with Extensions](#623-returning-errors-with-extensions)
-        * 6.2.4 [The `graphql:__addError` Function](#624-the-graphql__adderror-function)
-    * 6.3 [Client Error Handling](#63-client-error-handling)
-        * 6.3.1 [Request Error](#631-request-error)
-            * 6.3.1.1 [HTTP Error](#6311-http-error)
-            * 6.3.1.2 [Invalid Document Error](#6312-invalid-document-error)
-        * 6.3.2 [Payload Binding Error](#632-payload-binding-error)
-        * 6.3.3 [Subscription Error](#633-subscription-error)
-7. [Annotations](#7-annotations)
-    * 7.1 [Service Configuration](#71-service-configuration)
-        * 7.1.1 [Max Query Depth](#711-max-query-depth)
-        * 7.1.2 [Auth Configurations](#712-auth-configurations)
-        * 7.1.3 [Context Initializer Function](#713-context-initializer-function)
-        * 7.1.4 [CORS Configurations](#714-cors-configurations)
-        * 7.1.5 [GraphiQL Configurations](#715-graphiql-configurations)
-            * 7.1.5.1 [The `enabled` Field](#7151-the-enabled-field)
-            * 7.1.5.2 [The `path` Field](#7152-the-path-field)
-            * 7.1.5.3 [The `printUrl` Field](#7153-the-printurl-field)
-        * 7.1.6 [Service Interceptors](#716-service-interceptors)
-        * 7.1.7 [Introspection Configurations](#717-introspection-configurations)
-        * 7.1.8 [Constraint Configurations](#718-constraint-configurations)
-        * 7.1.9 [Operation-level Cache Configurations](#719-operation-level-cache-configurations)
-            * 7.1.9.1 [The `enabled` Field](#7191-the-enabled-field)
-            * 7.1.9.2 [The `maxAge` Field](#7192-the-maxage-field)
-            * 7.1.9.3 [The `maxSize` Field](#7193-the-maxsize-field)
-        * 7.1.10 [Query Complexity Configurations](#7110-query-complexity-configurations)
-            * 7.1.10.1 [The `maxComplexity` Field](#71101-the-maxcomplexity-field)
-            * 7.1.10.2 [The `defaultFieldComplexity` Field](#71102-the-defaultfieldcomplexity-field)
-            * 7.1.10.3 [The `warnOnly` Field](#71103-the-warnonly-field)
-        * 7.1.11 [Document Cache Configurations](#7111-document-cache-configurations)
-            * 7.1.11.1 [The `enabled` Field](#71111-the-enabled-field)
-            * 7.1.11.2 [The `maxSize` Field](#71112-the-maxsize-field)
-    * 7.2 [Resource Configuration](#72-resource-configuration)
-        * 7.2.1 [Field Interceptors](#721-field-interceptors)
-        * 7.2.2 [Prefetch Method Name Configurations](#722-prefetch-method-name-configurations)
-        * 7.2.3 [Field-level Cache Configurations](#723-field-level-cache-configurations)
-        * 7.2.4 [Query Complexity Configurations](#724-query-complexity-configurations)
-    * 7.3 [Interceptor Configuration](#73-interceptor-configuration)
-        * 7.3.1 [Scope Configuration](#731-scope-configuration)
-    * 7.4 [ID Annotation](#74-id-annotation)
-8. [Security](#8-security)
-    * 8.1 [Service Authentication and Authorization](#81-service-authentication-and-authorization)
-        * 8.1.1 [Declarative Approach](#811-declarative-approach)
-            * 8.1.1.1 [Basic Authentication - File User Store](#8111-basic-authentication---file-user-store)
-            * 8.1.1.2 [Basic Authentication - LDAP User Store](#8112-basic-authentication---ldap-user-store)
-            * 8.1.1.3 [JWT Authentication](#8113-jwt-authentication)
-            * 8.1.1.4 [OAuth2](#8114-oauth2)
-        * 8.1.2 [Imperative Approach](#812-imperative-approach)
-            * 8.1.2.1 [Basic Authentication - File User Store](#8121-basic-authentication---file-user-store)
-            * 8.1.2.2 [Basic Authentication - LDAP User Store](#8122-basic-authentication---ldap-user-store)
-            * 8.1.2.3 [JWT Authentication](#8123-jwt-authentication)
-            * 8.1.2.4 [OAuth2](#8124-oauth2)
-    * 8.2 [Client Authentication and Authorization](#82-client-authentication-and-authorization)
-        * 8.2.1. [Basic Authentication](#821-basic-authentication)
-        * 8.2.2. [Bearer Token Authentication](#822-bearer-token-authentication)
-        * 8.2.3. [Self-Signed JWT Authentication](#823-self-signed-jwt-authentication)
-        * 8.2.4. [OAuth2](#824-oauth2)
-            * 8.2.4.1 [Client Credentials Grant Type](#8241-client-credentials-grant-type)
-            * 8.2.4.2 [Password Grant Type](#8242-password-grant-type)
-            * 8.2.4.3 [Refresh Token Grant Type](#8243-refresh-token-grant-type)
-            * 8.2.4.4 [JWT Bearer Grant Type](#8244-jwt-bearer-grant-type)
-    * 8.3 [SSL/TLS and Mutual SSL](#83-ssltls-and-mutual-ssl)
-        * 8.3.1 [Listener](#831-listener)
-            * 8.3.1.1 [SSL/TLS](#8311-ssltls)
-            * 8.3.1.2 [Mutual SSL](#8312-mutual-ssl)
-        * 8.3.2 [Client](#832-client)
-            * 8.3.2.1 [SSL/TLS](#8321-ssltls)
-            * 8.3.2.2 [Mutual SSL](#8322-mutual-ssl)
-9. [Tools](#9-tools)
-    * 9.1 [GraphiQL Client](#91-graphiql-client)
-10. [Advanced Features](#10-advanced-features)
-    * 10.1 [Context Object](#101-context-object)
-        * 10.1.1 [Context Methods](#1011-context-methods)
-            * 10.1.1.1 [Set Attribute in Context](#10111-set-attribute-in-context)
-            * 10.1.1.2 [Get Context Attribute](#10112-get-attribute-from-context)
-            * 10.1.1.3 [Remove Attribute from Context](#10113-remove-attribute-from-context)
-            * 10.1.1.4 [Register DataLoader in Context](#10114-register-dataloader-in-context)
-            * 10.1.1.5 [Get DataLoader from Context](#10115-get-dataloader-from-context)
-            * 10.1.1.6 [Invalidate Cache from Context](#10116-invalidate-cache-from-context)
-            * 10.1.1.7 [Invalidate All Caches from Context](#10117-invalidate-all-caches-from-context)
-        * 10.1.2 [Accessing the Context](#1012-accessing-the-context-object)
-        * 10.1.3 [Resolving Field Value](#1013-resolving-field-value)
-    * 10.2 [Field Object](#102-field-object)
-        * 10.2.1 [Field Object Methods](#1021-field-object-methods)
-            * 10.2.1.1 [Get Field Name](#10211-get-field-name)
-            * 10.2.1.2 [Get Field Alias](#10212-get-field-alias)
-            * 10.2.1.3 [Get Field Path](#10213-get-field-path)
-            * 10.2.1.4 [Get Subfield Names](#10214-get-subfield-names)
-            * 10.2.1.5 [Get Field Type](#10215-get-field-type)
-            * 10.2.1.6 [Get Subfields](#10216-get-subfields)
-            * 10.2.1.7 [Get Field Location](#10217-get-field-location)
-        * 10.2.2 [Accessing the Field Object](#1022-accessing-the-field-object)
-    * 10.3 [Interceptors](#103-interceptors)
-        * 10.3.1 [Interceptor Service Object](#1031-interceptor-service-object)
-        * 10.3.2 [Writing an Interceptor](#1032-writing-an-interceptor)
-        * 10.3.3 [Execution](#1033-execution)
-            * 10.3.3.1 [Service Interceptors](#10331-service-interceptors)
-            * 10.3.3.2 [Field Interceptors](#10332-field-interceptors)
-    * 10.4 [File Upload](#104-file-upload)
-        * 10.4.1 [File Upload Protocol](#1041-file-upload-protocol)
-        * 10.4.2 [`graphql:Upload` Type](#1042-the-graphqlupload-type)
-            * 10.4.2.1 [`fileName` Field](#10421-the-filename-field)
-            * 10.4.2.2 [`mimeType` Field](#10422-the-mimetype-field)
-            * 10.4.2.3 [`encoding` Field](#10423-the-encoding-field)
-            * 10.4.2.4 [`byteStream` Field](#10424-the-bytestream-field)
-        * 10.4.3 [File Upload Service](#1043-file-upload-service)
-            * 10.4.3.1 [File Upload Resolver](#10431-file-upload-resolver)
-    * 10.5 [Federation](#105-federation)
-        * 10.5.1 [Federated Subgraph](#1051-federated-subgraph)
-            * 10.5.1.1 [The `@subgraph:Subgraph` Annotation](#10511-the-subgraphsubgraph-annotation)
-            * 10.5.1.2 [The `@subgraph:Entity` Annotation](#10512-the-subgraphentity-annotation)
-            * 10.5.1.3 [The `subgraph:ReferenceResolver` Function Type](#10513-the-subgraphreferenceresolver-function-type)
-    * 10.6 [DataLoader](#106-dataloader)
-        * 10.6.1 [DataLoader API](#1061-dataloader-api)
-            * 10.6.1.1 [The `load` method](#10611-the-add-method)
-            * 10.6.1.2 [The `get` method](#10612-the-get-method)
-            * 10.6.1.3 [The `dispatch` method](#10613-the-dispatch-method)
-            * 10.6.1.4 [The `clearAll` method](#10614-the-clearall-method)
-        * 10.6.2 [The DefaultDataLoader](#1062-the-defaultdataloader)
-            * 10.6.2.1 [The `init` Method](#10621-the-init-method)
-                * 10.6.2.1.1 [The BatchLoadFunction](#106211-the-batchloadfunction)
-        * 10.6.3. [Engaging DataLoaders](#1063-engaging-dataloaders)
-            * 10.6.3.1 [Import `graphql.dataloader` Submodule](#10631-import-graphqldataloader-submodule)
-            * 10.6.3.2 [Register DataLoaders to Context via ContextInit Function](#10632-register-dataloaders-to-context-via-contextinit-function)
-            * 10.6.3.3 [Define the Corresponding `prefetch` Method](#10633-define-the-corresponding-prefetch-method)
-    * 10.7 [Caching](#107-caching)
-        * 10.7.1 [Server-side Caching](#1071-server-side-caching)
-            * 10.7.1.1 [Operation-level Caching](#10711-operation-level-caching)
-            * 10.7.1.2 [Field-level Caching](#10712-field-level-caching)
-            * 10.7.1.3 [Cache Invalidation](#10713-cache-invalidation)
-                * 10.7.1.3.1 [The `invalidate` Method](#107131-the-invalidate-method)
-                * 10.7.1.3.2 [The `invalidateAll` Method](#107132-the-invalidateall-method)
-        * 10.7.2 [Document Caching](#1072-document-caching)
-            * 10.7.2.1 [Enable Document Caching](#10721-enable-document-caching)
-            * 10.7.2.2 [Recommended Best Practices](#10722-recommended-best-practices)
-                * 10.7.2.2.1 [Arguments](#107221-arguments)
-                * 10.7.2.2.2 [Cache Size](#107222-cache-size)
-    * 10.8 [Observability](#108-observability)
-        * 10.8.1 [Metrics](#1081-metrics)
-            * 10.8.1.1 [Operation Type](#10811-operation-type)
-            * 10.8.1.2 [Operation Name](#10812-operation-name)
-            * 10.8.1.3 [Field Name](#10813-field-name)
-            * 10.8.1.4 [Errors](#10814-errors)
-        * 10.8.2 [Tracing](#1082-tracing)
-        * 10.8.3 [Logging](#1083-logging)
-    * 10.9 [Document Validation](#109-document-validation)
-        * 10.9.1 [Query Complexity Validation](#1091-query-complexity-validation)
-            * 10.9.1.1 [Query Complexity Validation Configurations](#10911-configure-query-complexity-validation-for-a-graphql-service)
-                * 10.9.1.1.1 [The `maxComplexity` Field](#109111-the-maxcomplexity-field)
-                * 10.9.1.1.2 [The `defaultFieldComplexity` Field](#109112-the-defaultfieldcomplexity-field)
-                * 10.9.1.1.3 [The `warnOnly` Field](#109113-the-warnonly-field)
-            * 10.9.1.2 [Configure Query Complexity Validation for a Field](#10912-configure-query-complexity-validation-for-a-field)
-                * 10.9.1.2.1 [Record Field Complexity](#109121-record-field-complexity)
-                * 10.9.1.2.2 [List Field Complexity](#109122-list-field-complexity)
-                * 10.9.1.2.3 [Hierarchical Resource Paths Complexity](#109123-hierarchical-resource-paths-complexity)
-                * 10.9.1.2.4 [Interfaces and Objects Implementing Interfaces](#109124-interfaces-and-objects-implementing-interfaces)
-                * 10.9.1.2.5 [Introspection Query Complexities](#109125-introspection-query-complexities)
-            * 10.9.1.3 [Response for Invalid Document with Exceeding Max Query Complexity](#10913-response-for-invalid-document-with-exceeding-max-query-complexity)
-        * 10.9.2 [Query Depth Validation](#1092-query-depth-validation)
-            * 10.9.2.1 [Configure Query Depth Validation for a GraphQL Service](#10921-configure-query-depth-validation-for-a-graphql-service)
-                * 10.9.2.1.1 [The `maxDepth` Field](#109211-the-maxdepth-field)
-            * 10.9.2.2 [Response for Invalid Document with Exceeding Max Query Depth](#10922-response-for-invalid-document-with-exceeding-max-query-depth)
-        * 10.9.3 [Introspection](#1093-introspection)
-            * 10.9.3.1 [Response for Disabled Introspection](#10931-response-for-disabled-introspection)
-        * 10.9.4 [Constraint Validation](#1094-constraint-validation)
-            * 10.9.4.1 [Response for Invalid Document with Constraint Violation](#10941-response-for-invalid-document-with-constraint-violation)
+- [1. Overview](#1-overview)
+- [2. Terminology](#2-terminology)
+- [3. Listener](#3-listener)
+    - [3.1. Description](#31-description)
+    - [3.2. Configuration](#32-configuration)
+    - [3.3. Behaviour](#33-behaviour)
+        - [3.3.1. Initialization](#331-initialization)
+        - [3.3.2. Attaching a service](#332-attaching-a-service)
+        - [3.3.3. Detaching a service](#333-detaching-a-service)
+        - [3.3.4. Starting](#334-starting)
+        - [3.3.5. Stopping](#335-stopping)
+        - [3.3.6. WebSocket endpoint](#336-websocket-endpoint)
+    - [3.4. Compile-time validation](#34-compile-time-validation)
+    - [3.5. Errors](#35-errors)
+    - [3.6. Interactions](#36-interactions)
+- [4. Service](#4-service)
+    - [4.1. Description](#41-description)
+    - [4.2. Service forms](#42-service-forms)
+        - [4.2.1. Service declaration](#421-service-declaration)
+        - [4.2.2. Service type](#422-service-type)
+        - [4.2.3. Service objects](#423-service-objects)
+    - [4.3. Service configuration](#43-service-configuration)
+    - [4.4. Behaviour](#44-behaviour)
+        - [4.4.1. Service configuration lookup](#441-service-configuration-lookup)
+        - [4.4.2. CORS](#442-cors)
+    - [4.5. Compile-time validation](#45-compile-time-validation)
+    - [4.6. Errors](#46-errors)
+    - [4.7. Interactions](#47-interactions)
+- [5. Schema generation](#5-schema-generation)
+    - [5.1. Description](#51-description)
+    - [5.2. Terminology used in this section](#52-terminology-used-in-this-section)
+    - [5.3. Behaviour](#53-behaviour)
+        - [5.3.1. Root types](#531-root-types)
+        - [5.3.2. Field naming and hierarchical resource paths](#532-field-naming-and-hierarchical-resource-paths)
+        - [5.3.3. Arguments](#533-arguments)
+        - [5.3.4. Nullability and lists](#534-nullability-and-lists)
+        - [5.3.5. Reachable types](#535-reachable-types)
+        - [5.3.6. Documentation](#536-documentation)
+        - [5.3.7. Schema export](#537-schema-export)
+    - [5.4. Compile-time validation](#54-compile-time-validation)
+    - [5.5. Errors](#55-errors)
+    - [5.6. Interactions](#56-interactions)
+- [6. Type system](#6-type-system)
+    - [6.1. Scalars](#61-scalars)
+        - [6.1.1. Built-in scalars](#611-built-in-scalars)
+            - [6.1.1.1. Description](#6111-description)
+            - [6.1.1.2. Behaviour](#6112-behaviour)
+        - [6.1.2. ID scalar](#612-id-scalar)
+            - [6.1.2.1. Description](#6121-description)
+            - [6.1.2.2. Behaviour](#6122-behaviour)
+            - [6.1.2.3. Compile-time validation](#6123-compile-time-validation)
+    - [6.2. Objects](#62-objects)
+        - [6.2.1. Description](#621-description)
+        - [6.2.2. Behaviour](#622-behaviour)
+        - [6.2.3. Compile-time validation](#623-compile-time-validation)
+    - [6.3. Unions](#63-unions)
+        - [6.3.1. Description](#631-description)
+        - [6.3.2. Behaviour](#632-behaviour)
+        - [6.3.3. Compile-time validation](#633-compile-time-validation)
+    - [6.4. Enums](#64-enums)
+        - [6.4.1. Description](#641-description)
+        - [6.4.2. Behaviour](#642-behaviour)
+    - [6.5. Input types](#65-input-types)
+        - [6.5.1. Description](#651-description)
+        - [6.5.2. Behaviour](#652-behaviour)
+        - [6.5.3. Compile-time validation](#653-compile-time-validation)
+    - [6.6. Interfaces](#66-interfaces)
+        - [6.6.1. Description](#661-description)
+        - [6.6.2. Behaviour](#662-behaviour)
+        - [6.6.3. Compile-time validation](#663-compile-time-validation)
+    - [6.7. Type identity](#67-type-identity)
+    - [6.8. Compile-time validation](#68-compile-time-validation)
+    - [6.9. Errors](#69-errors)
+- [7. Request processing](#7-request-processing)
+    - [7.1. Request transport](#71-request-transport)
+        - [7.1.1. Description](#711-description)
+        - [7.1.2. Behaviour](#712-behaviour)
+        - [7.1.3. Errors](#713-errors)
+        - [7.1.4. Interactions](#714-interactions)
+    - [7.2. Processing phases](#72-processing-phases)
+        - [7.2.1. Description](#721-description)
+        - [7.2.2. Behaviour](#722-behaviour)
+        - [7.2.3. Interactions](#723-interactions)
+    - [7.3. Document syntax](#73-document-syntax)
+        - [7.3.1. Description](#731-description)
+        - [7.3.2. Behaviour](#732-behaviour)
+        - [7.3.3. Errors](#733-errors)
+    - [7.4. Operations](#74-operations)
+        - [7.4.1. Description](#741-description)
+        - [7.4.2. Behaviour](#742-behaviour)
+        - [7.4.3. Errors](#743-errors)
+    - [7.5. Document validation](#75-document-validation)
+        - [7.5.1. Description](#751-description)
+        - [7.5.2. Behaviour](#752-behaviour)
+        - [7.5.3. Errors](#753-errors)
+        - [7.5.4. Interactions](#754-interactions)
+    - [7.6. Variables](#76-variables)
+        - [7.6.1. Description](#761-description)
+        - [7.6.2. Behaviour](#762-behaviour)
+        - [7.6.3. Errors](#763-errors)
+    - [7.7. Fragments](#77-fragments)
+        - [7.7.1. Description](#771-description)
+        - [7.7.2. Behaviour](#772-behaviour)
+        - [7.7.3. Errors](#773-errors)
+    - [7.8. Execution](#78-execution)
+        - [7.8.1. Description](#781-description)
+        - [7.8.2. Behaviour](#782-behaviour)
+        - [7.8.3. Errors](#783-errors)
+        - [7.8.4. Interactions](#784-interactions)
+    - [7.9. Response formatting](#79-response-formatting)
+        - [7.9.1. Description](#791-description)
+        - [7.9.2. Behaviour](#792-behaviour)
+        - [7.9.3. Interactions](#793-interactions)
+- [8. Directives](#8-directives)
+    - [8.1. `@skip` and `@include`](#81-skip-and-include)
+        - [8.1.1. Description](#811-description)
+        - [8.1.2. Behaviour](#812-behaviour)
+        - [8.1.3. Errors](#813-errors)
+    - [8.2. `@deprecated`](#82-deprecated)
+        - [8.2.1. Description](#821-description)
+        - [8.2.2. Behaviour](#822-behaviour)
+        - [8.2.3. Compile-time validation](#823-compile-time-validation)
+        - [8.2.4. Errors](#824-errors)
+- [9. Errors](#9-errors)
+    - [9.1. Error response format](#91-error-response-format)
+        - [9.1.1. Description](#911-description)
+        - [9.1.2. Configuration](#912-configuration)
+        - [9.1.3. Behaviour](#913-behaviour)
+        - [9.1.4. Errors](#914-errors)
+        - [9.1.5. Interactions](#915-interactions)
+    - [9.2. Service error handling](#92-service-error-handling)
+        - [9.2.1. Description](#921-description)
+        - [9.2.2. Behaviour](#922-behaviour)
+        - [9.2.3. Errors](#923-errors)
+        - [9.2.4. Interactions](#924-interactions)
+    - [9.3. The `__addError` function](#93-the-__adderror-function)
+        - [9.3.1. Description](#931-description)
+        - [9.3.2. Behaviour](#932-behaviour)
+        - [9.3.3. Interactions](#933-interactions)
+- [10. Context](#10-context)
+    - [10.1. Description](#101-description)
+    - [10.2. Configuration](#102-configuration)
+    - [10.3. Behaviour](#103-behaviour)
+    - [10.4. Errors](#104-errors)
+    - [10.5. Interactions](#105-interactions)
+- [11. Field object](#11-field-object)
+    - [11.1. Description](#111-description)
+    - [11.2. Behaviour](#112-behaviour)
+    - [11.3. Interactions](#113-interactions)
+- [12. Interceptors](#12-interceptors)
+    - [12.1. Description](#121-description)
+    - [12.2. Configuration](#122-configuration)
+    - [12.3. Behaviour](#123-behaviour)
+    - [12.4. Compile-time validation](#124-compile-time-validation)
+    - [12.5. Errors](#125-errors)
+    - [12.6. Interactions](#126-interactions)
+- [13. Subscriptions](#13-subscriptions)
+    - [13.1. Description](#131-description)
+    - [13.2. Configuration](#132-configuration)
+    - [13.3. Connection and handshake](#133-connection-and-handshake)
+    - [13.4. Connection lifecycle](#134-connection-lifecycle)
+    - [13.5. Subscribe](#135-subscribe)
+    - [13.6. Keep-alive](#136-keep-alive)
+    - [13.7. Compile-time validation](#137-compile-time-validation)
+    - [13.8. Errors](#138-errors)
+    - [13.9. Interactions](#139-interactions)
+- [14. File upload](#14-file-upload)
+    - [14.1. Description](#141-description)
+    - [14.2. Behaviour](#142-behaviour)
+    - [14.3. Compile-time validation](#143-compile-time-validation)
+    - [14.4. Errors](#144-errors)
+    - [14.5. Interactions](#145-interactions)
+- [15. Federation](#15-federation)
+    - [15.1. Subgraph service](#151-subgraph-service)
+        - [15.1.1. Description](#1511-description)
+        - [15.1.2. Behaviour](#1512-behaviour)
+        - [15.1.3. Compile-time validation](#1513-compile-time-validation)
+        - [15.1.4. Errors](#1514-errors)
+        - [15.1.5. Interactions](#1515-interactions)
+    - [15.2. Entities](#152-entities)
+        - [15.2.1. Description](#1521-description)
+        - [15.2.2. Configuration](#1522-configuration)
+        - [15.2.3. Behaviour](#1523-behaviour)
+        - [15.2.4. Compile-time validation](#1524-compile-time-validation)
+        - [15.2.5. Interactions](#1525-interactions)
+    - [15.3. Entity resolution](#153-entity-resolution)
+        - [15.3.1. Description](#1531-description)
+        - [15.3.2. Behaviour](#1532-behaviour)
+        - [15.3.3. Errors](#1533-errors)
+    - [15.4. Service SDL](#154-service-sdl)
+        - [15.4.1. Description](#1541-description)
+        - [15.4.2. Behaviour](#1542-behaviour)
+        - [15.4.3. Interactions](#1543-interactions)
+- [16. DataLoader](#16-dataloader)
+    - [16.1. DataLoader](#161-dataloader)
+        - [16.1.1. Description](#1611-description)
+        - [16.1.2. Configuration](#1612-configuration)
+        - [16.1.3. Behaviour](#1613-behaviour)
+        - [16.1.4. Errors](#1614-errors)
+    - [16.2. Engaging DataLoaders with a service](#162-engaging-dataloaders-with-a-service)
+        - [16.2.1. Description](#1621-description)
+        - [16.2.2. Configuration](#1622-configuration)
+        - [16.2.3. Behaviour](#1623-behaviour)
+        - [16.2.4. Compile-time validation](#1624-compile-time-validation)
+        - [16.2.5. Errors](#1625-errors)
+        - [16.2.6. Interactions](#1626-interactions)
+- [17. Caching](#17-caching)
+    - [17.1. Server-side cache](#171-server-side-cache)
+        - [17.1.1. Description](#1711-description)
+        - [17.1.2. Configuration](#1712-configuration)
+        - [17.1.3. Behaviour](#1713-behaviour)
+        - [17.1.4. Compile-time validation](#1714-compile-time-validation)
+        - [17.1.5. Errors](#1715-errors)
+        - [17.1.6. Interactions](#1716-interactions)
+    - [17.2. Cache invalidation](#172-cache-invalidation)
+        - [17.2.1. Description](#1721-description)
+        - [17.2.2. Behaviour](#1722-behaviour)
+        - [17.2.3. Errors](#1723-errors)
+    - [17.3. Document cache](#173-document-cache)
+        - [17.3.1. Description](#1731-description)
+        - [17.3.2. Configuration](#1732-configuration)
+        - [17.3.3. Behaviour](#1733-behaviour)
+        - [17.3.4. Errors](#1734-errors)
+- [18. Validation limits](#18-validation-limits)
+    - [18.1. Query depth](#181-query-depth)
+        - [18.1.1. Description](#1811-description)
+        - [18.1.2. Configuration](#1812-configuration)
+        - [18.1.3. Behaviour](#1813-behaviour)
+        - [18.1.4. Errors](#1814-errors)
+        - [18.1.5. Interactions](#1815-interactions)
+    - [18.2. Query complexity](#182-query-complexity)
+        - [18.2.1. Description](#1821-description)
+        - [18.2.2. Configuration](#1822-configuration)
+        - [18.2.3. Behaviour](#1823-behaviour)
+        - [18.2.4. Compile-time validation](#1824-compile-time-validation)
+        - [18.2.5. Errors](#1825-errors)
+        - [18.2.6. Interactions](#1826-interactions)
+    - [18.3. Introspection](#183-introspection)
+        - [18.3.1. Description](#1831-description)
+        - [18.3.2. Configuration](#1832-configuration)
+        - [18.3.3. Behaviour](#1833-behaviour)
+        - [18.3.4. Errors](#1834-errors)
+    - [18.4. Constraint validation](#184-constraint-validation)
+        - [18.4.1. Description](#1841-description)
+        - [18.4.2. Configuration](#1842-configuration)
+        - [18.4.3. Behaviour](#1843-behaviour)
+        - [18.4.4. Errors](#1844-errors)
+        - [18.4.5. Interactions](#1845-interactions)
+- [19. GraphiQL](#19-graphiql)
+    - [19.1. GraphiQL client](#191-graphiql-client)
+        - [19.1.1. Description](#1911-description)
+        - [19.1.2. Configuration](#1912-configuration)
+        - [19.1.3. Behaviour](#1913-behaviour)
+        - [19.1.4. Errors](#1914-errors)
+        - [19.1.5. Interactions](#1915-interactions)
+- [20. Observability](#20-observability)
+    - [20.1. Enabling observability](#201-enabling-observability)
+        - [20.1.1. Description](#2011-description)
+        - [20.1.2. Configuration](#2012-configuration)
+        - [20.1.3. Behaviour](#2013-behaviour)
+    - [20.2. Metrics](#202-metrics)
+        - [20.2.1. Description](#2021-description)
+        - [20.2.2. Behaviour](#2022-behaviour)
+    - [20.3. Tracing](#203-tracing)
+        - [20.3.1. Description](#2031-description)
+        - [20.3.2. Behaviour](#2032-behaviour)
+    - [20.4. Logging](#204-logging)
+        - [20.4.1. Description](#2041-description)
+        - [20.4.2. Behaviour](#2042-behaviour)
+- [21. Client](#21-client)
+    - [21.1. Initialisation](#211-initialisation)
+        - [21.1.1. Description](#2111-description)
+        - [21.1.2. Configuration](#2112-configuration)
+        - [21.1.3. Behaviour](#2113-behaviour)
+        - [21.1.4. Errors](#2114-errors)
+        - [21.1.5. Interactions](#2115-interactions)
+    - [21.2. Query and mutation operations](#212-query-and-mutation-operations)
+        - [21.2.1. Description](#2121-description)
+        - [21.2.2. Parameters](#2122-parameters)
+        - [21.2.3. Behaviour](#2123-behaviour)
+        - [21.2.4. Errors](#2124-errors)
+        - [21.2.5. Interactions](#2125-interactions)
+    - [21.3. Data binding](#213-data-binding)
+        - [21.3.1. Description](#2131-description)
+        - [21.3.2. Behaviour](#2132-behaviour)
+        - [21.3.3. Compile-time validation](#2133-compile-time-validation)
+        - [21.3.4. Errors](#2134-errors)
+    - [21.4. Subscriptions](#214-subscriptions)
+        - [21.4.1. Description](#2141-description)
+        - [21.4.2. Configuration](#2142-configuration)
+        - [21.4.3. Subscribing](#2143-subscribing)
+        - [21.4.4. Events and stream termination](#2144-events-and-stream-termination)
+        - [21.4.5. Ping and keep-alive](#2145-ping-and-keep-alive)
+        - [21.4.6. Reconnection](#2146-reconnection)
+        - [21.4.7. Errors](#2147-errors)
+        - [21.4.8. Interactions](#2148-interactions)
+    - [21.5. Closing the client](#215-closing-the-client)
+        - [21.5.1. Description](#2151-description)
+        - [21.5.2. Behaviour](#2152-behaviour)
+        - [21.5.3. Errors](#2153-errors)
+    - [21.6. Deprecated operations](#216-deprecated-operations)
+        - [21.6.1. Description](#2161-description)
+        - [21.6.2. Behaviour](#2162-behaviour)
+        - [21.6.3. Errors](#2163-errors)
+    - [21.7. Client error types](#217-client-error-types)
+        - [21.7.1. Description](#2171-description)
+        - [21.7.2. Error types](#2172-error-types)
+- [22. Authentication and TLS](#22-authentication-and-tls)
+    - [22.1. Declarative listener authentication](#221-declarative-listener-authentication)
+        - [22.1.1. Description](#2211-description)
+        - [22.1.2. Configuration](#2212-configuration)
+        - [22.1.3. Behaviour](#2213-behaviour)
+        - [22.1.4. Errors](#2214-errors)
+        - [22.1.5. Interactions](#2215-interactions)
+    - [22.2. Imperative authentication](#222-imperative-authentication)
+        - [22.2.1. Description](#2221-description)
+        - [22.2.2. Behaviour](#2222-behaviour)
+        - [22.2.3. Errors](#2223-errors)
+        - [22.2.4. Interactions](#2224-interactions)
+    - [22.3. Client authentication](#223-client-authentication)
+        - [22.3.1. Description](#2231-description)
+        - [22.3.2. Configuration](#2232-configuration)
+        - [22.3.3. Behaviour](#2233-behaviour)
+        - [22.3.4. Errors](#2234-errors)
+        - [22.3.5. Interactions](#2235-interactions)
+    - [22.4. TLS and mutual TLS](#224-tls-and-mutual-tls)
+        - [22.4.1. Description](#2241-description)
+        - [22.4.2. Configuration](#2242-configuration)
+        - [22.4.3. Behaviour](#2243-behaviour)
+        - [22.4.4. Compile-time validation](#2244-compile-time-validation)
+        - [22.4.5. Errors](#2245-errors)
+        - [22.4.6. Interactions](#2246-interactions)
+- [23. Security considerations](#23-security-considerations)
+- [References](#references)
 
 ## 1. Overview
 
-The Ballerina language provides first-class support for writing network-oriented programs. The GraphQL package uses these language constructs and creates the programming model to produce/consume GraphQL APIs.
+The `ballerina/graphql` library follows the code-first approach: the GraphQL schema is generated from Ballerina service declarations, so no schema document is required. A service declaration on a `graphql:Listener` defines the fields of the `Query` and `Mutation` root types with resource methods and remote methods, and the fields of the `Subscription` root type with `subscribe` resource methods. Ballerina records, service classes, unions, enums and scalar types define the other types of the schema.
 
-The GraphQL package is designed to work with [GraphQL specification](https://spec.graphql.org). There are two main approaches when writing GraphQL APIs. The schema-first approach and the code-first approach. The Ballerina GraphQL package uses the code-first approach to write GraphQL APIs (which means no GraphQL schema is required to create a GraphQL service), while it also supports the schema-first approach through the Ballerina GraphQL CLI tool.
+A request is received by the listener over HTTP, or over WebSocket for subscriptions. It is parsed into a document, validated against the schema, and executed by calling the resource and remote methods. The result is returned as a GraphQL response. A compiler plugin validates the service declarations at compile time. The library also provides a client that sends operations to a GraphQL service, and optional features: interceptors, the context object, DataLoader, server-side caching, GraphQL federation subgraphs, file upload, GraphiQL and observability.
 
-In addition to functional requirements, this library deals with none functional requirements such as security. Each requirement is discussed in detail in the coming sections.
+The library implements the [GraphQL specification (October 2021)](https://spec.graphql.org/October2021/). Where this document specifies behaviour that the GraphQL specification leaves open, this document is authoritative for the library.
 
-## 2. Components
+## 2. Terminology
 
-This section describes the components of the Ballerina GraphQL package. To use the Ballerina GraphQL package, a user must import the Ballerina GraphQL package first.
+- **GraphQL service**: a service declaration, or a service object of type `graphql:Service`, that is attached to a `graphql:Listener`.
+- **Resolver**: a resource method or remote method of a GraphQL service, or of a service type used as an object type, that defines a field.
+- **Root type**: the `Query`, `Mutation` or `Subscription` type of a schema.
+- **Field path**: the names of the fields from a root type to a field, for example `Query.profile.name`.
+- **Document**: the text of a GraphQL request that defines operations and fragments.
+- **Operation**: a `query`, `mutation` or `subscription` defined in a document. The **selected operation** is the operation that the request executes.
+- **Response key**: the alias of a selected field, or its name when it has no alias.
+- **Selection**: a field as written in a document, with its alias, arguments and subfields. A **subfield** is a selection nested in another selection.
+- **Possible type**: an object type that can be returned for a field whose type is an interface or a union.
+- **Syntax error**, **validation error**, **execution error**: an error found while parsing a document, while validating it, and while executing it, respectively. A **field error** is an execution error raised for a field. **Null propagation** is the replacement of a field that cannot be null by `null` in the nearest nullable ancestor.
+- **Request error**: an error caused by a malformed HTTP request, as opposed to an error in the document.
+- **Query depth**, **query complexity**: the measures defined in [18. Validation limits](#18-validation-limits).
+- **Isolated object**: a service object or class instance that is declared `isolated` or that the compiler infers to be isolated.
+- **Context**: the `graphql:Context` object that is shared by the resolvers and interceptors of one request, or of one subscription connection.
+- **Interceptor**: a service object of type `graphql:Interceptor` that wraps the execution of fields. A **service interceptor** is configured for a service, a **field interceptor** for a resolver, and together they form an **interceptor chain**.
+- **Subscription connection**: the WebSocket connection over which a client sends subscription operations. A **subscription identifier** identifies one active subscription on a connection. An **event** is one `next` message.
+- **Ping** and **pong**: the GraphQL protocol messages of the subscription protocol, as distinct from WebSocket control frames.
+- **Keep-alive**: the periodic exchange of ping and pong messages that detects a dead subscription connection.
+- **Declarative authentication**: authentication configured with the `auth` field of the service configuration. **Imperative authentication**: authentication written in the context initialiser, or in the resolvers, using handler objects.
+- **Authentication failure**: the request carries no valid credentials (unauthenticated). **Authorisation failure**: the credentials are valid but lack the required scopes (forbidden).
+- **Data binding**: the conversion of the `data` of a response to a target type by the client.
+- **Subgraph**, **entity**, **representation**, **reference resolver**: the federation concepts defined in [15. Federation](#15-federation).
+- **DataLoader**, **batch load function**, **prefetch method**: the concepts defined in [16. DataLoader](#16-dataloader).
+- **Cache entry**, **cache key**, **document cache**: the concepts defined in [17. Caching](#17-caching).
 
-###### Example: Importing the GraphQL Package
+## 3. Listener
+
+### 3.1. Description
+
+A `graphql:Listener` hosts GraphQL services (see [4. Service](#4-service)) over HTTP. It wraps an `http:Listener` and, when a hosted service declares subscription fields, a `websocket:Listener` on the same HTTP listener.
+
+### 3.2. Configuration
+
+The listener is constructed from a port number or an existing `http:Listener`, and an optional `ListenerConfiguration`.
+
+| Parameter | Type | Default | Meaning |
+|---|---|---|---|
+| `listenTo` | `int\|http:Listener` | Required | A port number, or an existing `http:Listener`. A port number is not validated at construction. When it is an `http:Listener`, that listener is used as it is and `configuration` has no effect. |
+| `configuration` | `ListenerConfiguration` | all fields at their defaults | Used only when `listenTo` is a port number, to create the underlying `http:Listener` when the first service is attached. It is cloned at construction. |
+
+`ListenerConfiguration` includes all fields of `http:ListenerConfiguration`, unchanged. The meaning of each field, its special values and its out-of-range handling are those of the HTTP library. The defaults observed with the `ballerina/http` version that `ballerina/graphql` 1.19.2 resolves are:
+
+| Field | Type | Default | Meaning |
+|---|---|---|---|
+| `host` | `string` | `"0.0.0.0"` | Bind address of the underlying HTTP listener. |
+| `httpVersion` | `http:HttpVersion` | `"2.0"` | HTTP version of the underlying HTTP listener. It is overridden with `"1.1"` when the first attached service has subscription fields (see [3.3.2. Attaching a service](#332-attaching-a-service)). |
+| `timeout` | `decimal` | `60` | Idle timeout of a connection, in seconds. |
+| `secureSocket` | `ListenerSecureSocket?` | `()` | TLS configuration. `()` serves plain HTTP. See [22. Authentication and TLS](#22-authentication-and-tls). |
+| `requestLimits` | `RequestLimitConfigs` | `{maxUriLength: 4096, maxHeaderSize: 8192, maxEntityBodySize: -1}` | Request size limits. A request body larger than `maxEntityBodySize` is rejected with status `413`; `-1` means no limit. |
+| `gracefulStopTimeout` | `decimal` | `0` | Grace period of `gracefulStop`, as defined by the HTTP library. |
+| `server` | `string?` | `()` | Value of the `server` response header, as defined by the HTTP library. |
+| `http1Settings` | `ListenerHttp1Settings` | `{keepAlive: "AUTO", maxPipelinedRequests: 10}` | HTTP/1.x settings. |
+| `socketConfig` | `ServerSocketConfig` | `{soBackLog: 100, connectTimeOut: 15, receiveBufferSize: 1048576, sendBufferSize: 1048576, tcpNoDelay: true, socketReuse: true, keepAlive: false}` | Socket options. |
+| `http2InitialWindowSize` | `int` | `65535` | HTTP/2 flow-control window. |
+| `http2MaxActiveStreams` | `int` | `100` | Maximum concurrent HTTP/2 streams. |
+| `minIdleTimeInStaleState` | `int` | `300` | As defined by the HTTP library. |
+| `timeBetweenStaleEviction` | `int` | `30` | As defined by the HTTP library. |
+
+### 3.3. Behaviour
+
+#### 3.3.1. Initialization
+
+1. Construction stores `listenTo` and a clone of `configuration`. It does not create an `http:Listener` and does not open a port.
+2. Construction does not validate `listenTo`: a port outside `0..65535` is accepted. The failure is reported when the listener is started (see [3.3.4. Starting](#334-starting)).
+3. When `listenTo` is a port number, the underlying `http:Listener` is created by the first successful attach, using `configuration`. When `listenTo` is an `http:Listener`, that listener is the underlying listener.
+
+#### 3.3.2. Attaching a service
+
+1. `attach` takes a GraphQL service and an optional name, `string`, `string[]` or `()`, that is the base path of the service on the underlying HTTP listener.
+2. The name is interpreted as follows. `()` and the empty string select the root path `/`. A string is split at `/`; empty segments, including a leading or trailing `/`, are ignored, so `"graphql"`, `"/graphql"` and `"graphql/"` select `/graphql`, and `"a//b"` selects `/a/b`. Each element of an array is one path segment, and `["x", "y"]` selects `/x/y`. A backslash in a segment is removed (`"he\\-llo"` selects `/he-llo`).
+3. If the service has no service configuration, `attach` returns an `Error` with message `Service configuration not found`. A service object is without service configuration when the compiler plugin did not process it, for example when the object constructor expression is the returned value of a function, instead of the initializer of a variable or object field of type `graphql:Service` (see [4.2.3. Service objects](#423-service-objects)).
+4. `attach` creates the engine of the service from its generated schema. A failure of the engine creation, such as an invalid `maxQueryDepth` (see [18. Document validation limits](#18-validation-limits)), is returned as an `Error` and the service is not attached.
+5. If the generated schema has a `Subscription` root type (see [5.3.1. Root types](#531-root-types)), the following apply:
+    1. When `listenTo` is a port number and the underlying `http:Listener` is created by this attach, its `httpVersion` is set to `"1.1"` irrespective of `configuration`, and a warning `GraphQL is using HTTP 1.1 since the schema contains a subscription type` is logged.
+    2. When the underlying `http:Listener` already exists, whether it was passed as `listenTo` or created by an earlier attach, its `httpVersion` MUST be `"1.1"` or `"1.0"`. Otherwise `attach` returns an `Error` with message `GraphQL subscriptions are only supported over HTTP/1.1 or HTTP/1.0. Found <version>`, and the service is not attached.
+    3. A `websocket:Listener` on the underlying `http:Listener` is created if the listener has none, and a WebSocket service is attached at the same name.
+6. The HTTP service of the GraphQL service is attached to the underlying `http:Listener` at the name. If the HTTP listener rejects the attach, such as when another service holds the same base path, `attach` returns an `Error` with message `Error occurred while attaching the HTTP service` whose cause is the HTTP error. The service already attached at that base path keeps serving.
+7. When the service configuration enables GraphiQL (see [19. GraphiQL](#19-graphiql)), a further HTTP service is attached at the GraphiQL path.
+8. Several services can be attached to one listener, each at a different name.
+9. `attach` can be called before or after the listener is started. A service attached after the start is served without restarting the listener.
+10. A service can be attached to more than one listener. The two attachments are independent.
+
+#### 3.3.3. Detaching a service
+
+1. `detach` removes the HTTP service, the WebSocket service, if any, and the GraphiQL service, if any, of the given service from the listener. A later request to the base path of the service receives status `404` from the HTTP layer.
+2. `detach` of a service that is not attached returns `()`.
+3. `detach` does not stop the listener or affect other services.
+4. When a service is attached to more than one listener, `detach` on a listener removes the service from that listener only.
+
+#### 3.3.4. Starting
+
+1. `start` starts the underlying `http:Listener`, and then the `websocket:Listener` if there is one.
+2. `start` on a listener to which no service has been attached returns an `Error` with message `HTTP listener is not initialized`.
+3. If the underlying listener cannot be started, such as when the port is in use or outside the valid range, `start` returns an `Error`.
+4. `start` on a started listener returns `()`.
+5. `start` after the listener was stopped returns `()`, and the services attached before the stop are served again. (The release serves no attached service after a restart, see finding A3.)
+
+#### 3.3.5. Stopping
+
+1. `gracefulStop` stops the underlying listeners and lets already accepted requests complete, subject to `gracefulStopTimeout`. `immediateStop` stops them without waiting.
+2. After either returns, new connections to the port are refused.
+3. `gracefulStop` and `immediateStop` return `()` when the listener was never started, when no service was ever attached, and when the listener is already stopped.
+4. When `listenTo` is an `http:Listener`, stopping the GraphQL listener stops only the GraphQL services attached through it; other services hosted on that `http:Listener` keep running. (The release stops the `http:Listener`, so every other service hosted on it becomes unreachable, see finding A5.)
+5. A failure reported by an underlying listener while stopping is returned as an `Error` whose cause is the original error.
+
+#### 3.3.6. WebSocket endpoint
+
+1. A WebSocket endpoint exists at the name of a service if and only if its schema has a `Subscription` root type.
+2. The WebSocket handshake succeeds only when the client offers the sub-protocol `graphql-transport-ws`. A handshake without a sub-protocol is rejected with status `400`, and one that offers only another sub-protocol, such as `graphql-ws`, fails.
+3. A WebSocket request to a service without a `Subscription` root type does not succeed. The response status is _unspecified_.
+4. The message protocol on the connection is specified in [13. Subscriptions](#13-subscriptions).
+
+### 3.4. Compile-time validation
+
+| Code | Severity | Condition |
+|---|---|---|
+| `GRAPHQL_109` | Error | A `graphql:Listener` is initialized with two or more arguments and the first argument, positional or named `listenTo`, is a variable, or a field access, whose type is not `int`. A first argument of any other expression form is not checked. |
+
+### 3.5. Errors
+
+| Condition | Result |
+|---|---|
+| `start` with no attached service | Returned `Error`, message `HTTP listener is not initialized`. |
+| Service without service configuration | `attach` returns `Error`, message `Service configuration not found`. |
+| Subscription service on an HTTP listener with a version other than `1.1` or `1.0` | `attach` returns `Error`, message `GraphQL subscriptions are only supported over HTTP/1.1 or HTTP/1.0. Found <version>`. |
+| Base path already taken | `attach` returns `Error`, message `Error occurred while attaching the HTTP service`, cause is the HTTP error. |
+| Creating the underlying HTTP listener fails | `attach` returns `Error`, message `HTTP listener initialization failed`, cause is the HTTP error. |
+| Creating the WebSocket listener fails | `attach` returns `Error`, message `Websocket listener initialization failed`. |
+| Attaching the WebSocket service or the GraphiQL service fails | `attach` returns `Error`, message `Error occurred while attaching the WebSocket service` or `Error occurred while attaching the GraphiQL endpoint`. |
+| Detaching an underlying service fails | `detach` returns `Error`, message `Error occurred while detaching the service` or `Error occurred while detaching the websocket service`. |
+| Starting an underlying listener fails | `start` returns `Error`, message `Error occurred while starting the service` or `Error occurred while starting the websocket service`. |
+| Stopping an underlying listener fails | `gracefulStop` or `immediateStop` returns `Error`, message `Error occurred while stopping the HTTP listener`, `Error occurred while stopping the WebSocket listener` or `Error occurred while stopping the service`. |
+
+The error type of every row is `graphql:Error`. The messages are _implementation-defined_.
+
+### 3.6. Interactions
+
+- The listener serves each service through the HTTP library. Routing of the base path, the handling of HTTP methods other than the ones in [7. Request processing](#7-request-processing), and TLS are those of the HTTP library.
+- The `cors` field of the service configuration applies to the HTTP service created by `attach` (see [4.4.2. CORS](#442-cors)).
+- A listener passed as `listenTo` can also host services of other libraries, subject to rule 3.3.5/r4.
+
+### 3.7. Example: Base path names
+
+The following listener serves the service at `/a/b` (rule 3.3.2/r2), and `detach` removes it (rule 3.3.3/r1).
 
 ```ballerina
 import ballerina/graphql;
-```
 
-### 2.1 Listener
-
-#### 2.1.1 HTTP Listener
-
-Since the GraphQL spec does not mandate an underlying client-server protocol, a GraphQL implementation can use any protocol underneath. The Ballerina GraphQL package, like most of the other implementations, uses HTTP as the protocol. The Ballerina GraphQL listener uses an HTTP listener to listen to incoming GraphQL requests through HTTP.
-
-#### 2.1.2 WebSocket Listener
-
-If the schema contains the `Subscription` type (as described in [Subscription Type](#313-the-subscription-type)), The GraphQL listener will establish a new WebSocket listener to listen to incoming subscription requests.
-
-In Ballerina, WebSocket is used as the communication protocol for GraphQL subscriptions as it is capable of dispatching data continuously while maintaining a persistent connection. Ballerina GraphQL utilizes the `graphql-transport-ws` (graphql-ws) WebSocket sub-protocol in subscriptions. If a WebSocket connection is established with the `graphql-transport-ws` sub-protocol, all subscription responses will be formatted according to the standard message structure outlined in the [specification](https://github.com/enisdenjo/graphql-ws/blob/master/PROTOCOL.md).
-
-A standard response includes JSON fields for `type`, `id`, and `payload`. The `type` field specifies the message type of the response. The `id` field is used to uniquely identify the client. The `payload` field includes the GraphQL response returned from the GraphQL engine. If a subscription request is sent without the `graphql-transport-ws` sub-protocol then the WebSocket handshake fails with an error.
-
->**Note:** The Ballerina GraphQL subscription includes a default implementation for sending `ping` messages over a graphql-ws connection, and periodically checking for `pong` messages in response. By default, these messages are sent and checked every 15 seconds. If a `pong` message is not received within this time frame, the service will close the WebSocket connection.
-
-A Ballerina GraphQL listener can be declared as described below, honoring the Ballerina generic [listener declaration](https://ballerina.io/spec/lang/2021R1/#section_9.2.1).
-
-#### 2.1.3 Initializing the Listener Using Port Number
-
-If a GraphQL listener is required to be listening to a port number, that port number must be provided as the first parameter of the listener constructor.
-
-###### Example: Initializing the Listener Using Port Number
-
-```ballerina
-listener graphql:Listener graphqlListener = new (9090);
-```
-
-#### 2.1.4 Initializing the Listener using an HTTP Listener
-
-If a GraphQL listener is required to listen to the same port as an existing [`http:Listener`](https://github.com/ballerina-platform/module-ballerina-http/blob/master/docs/spec/spec.md/#21-listener) object, that `http:Listener` object must be provided as the first parameter of the listener constructor.
-
-###### Example: Initializing the Listener using an HTTP Listener
-
-```ballerina
-listener http:Listener httpListener = new (9090);
-listener graphql:Listener graphqlListener = new (httpListener);
-```
-
->**Note:**  The client does not need to explicitly create a `websocket:Listener` for subscriptions. If there is a subscription resolver in a service, the `graphql:Listener` will initiate a `websocket:Listener` over the same port used in the `http:Listener`.
-
-#### 2.1.5 Listener Configuration
-
-Since the GraphQL listener uses the `http:Listener` and the `websocket:Listener` as the underlying listeners, some additional configurations can be passed to these listeners, when creating a `graphql:Listener`. These configurations are defined in the `graphql:ListenerConfiguration` record.
-
-###### Example: Listener Configuration
-
-```ballerina
-listener graphql:Listener graphqlListener = new (9090, timeout = 10);
-```
-
->**Note:** If the GraphQL service includes subscription operations, the `httpVersion` of the `graphql:ListenerConfiguration` must be either `"1.0"` or `"1.1"`. Otherwise, this will cause a runtime error when attaching the service to the listener.
-
-### 2.2 Service
-
-The `service` represents the GraphQL schema in the Ballerina GraphQL package. When a service is attached to a GraphQL listener, it is considered a GraphQL service. When a service is identified as a GraphQL service, it will be used to [Generate the Schema](#3-schema-generation). Attaching the same service to multiple listeners is not allowed, and will cause a compilation error.
-
-###### Example: Service
-
-```ballerina
-service /graphql on new graphql:Listener(9090) {
-
+public function main() returns error? {
+    graphql:Listener l = check new (9090);
+    graphql:Service s = service object {
+        resource function get hi() returns string => "hi";
+    };
+    check l.attach(s, "a//b");
+    check l.'start();
+    check l.detach(s);
+    check l.gracefulStop();
 }
 ```
 
-In the above [example](#example-service), a GraphQL service is attached to a GraphQL listener. This is syntactic sugar to declare a service and attach it to a GraphQL listener.
+### 3.8. Example: Subscription on an HTTP/2 listener
 
-#### 2.2.1 Service Type
-
-The following distinct service type is provided by the Ballerina GraphQL package that can be used by the users. It can be referred to as `graphql:Service`. Since the language support is yet to be implemented for the service typing, service validation is done using the Ballerina GraphQL compiler plugin.
+The first attach creates the underlying listener with the default `httpVersion` `"2.0"`, and the second one is rejected (rule 3.3.2/r5.2). Reversing the two attaches succeeds, because the listener is created with `"1.1"` (rule 3.3.2/r5.1).
 
 ```ballerina
-public type Service distinct service object {
+import ballerina/graphql;
 
+public function main() returns error? {
+    graphql:Listener l = check new (9090);
+    graphql:Service q = service object {
+        resource function get hi() returns string => "hi";
+    };
+    graphql:Service s = service object {
+        resource function get hi() returns string => "hi";
+        resource function subscribe ticks() returns stream<int> => [1, 2].toStream();
+    };
+    check l.attach(q, "q");
+    graphql:Error? e = l.attach(s, "s");
+    // e is a graphql:Error
+}
+```
+
+## 4. Service
+
+### 4.1. Description
+
+A GraphQL service is a Ballerina service whose resource methods and remote methods define a GraphQL schema (see [5. Schema generation](#5-schema-generation)). It is attached to a `graphql:Listener`, either by a service declaration or by calling `attach` on the listener.
+
+### 4.2. Service forms
+
+#### 4.2.1. Service declaration
+
+1. A service declaration whose listener expression has type `graphql:Listener` is a GraphQL service. The service type descriptor, as in `service graphql:Service /g on l`, is optional.
+2. The base path is a sequence of path segments, each introduced by `/`. Each segment is an identifier or a string literal. A declaration without a base path, `service on l`, is served at `/`.
+3. A base path MUST start with `/`. A name without a leading `/` is a service type descriptor, not a base path.
+4. A backslash escape in an identifier segment is removed, so `/hello\-graphql` is served at `/hello-graphql`. A string literal segment may contain `/`, so `"str/lit"` is served at `/str/lit`.
+5. A request matches a service when its path equals the base path, apart from a trailing `/`. The match is case-sensitive, and a path with further segments does not match.
+6. Several service declarations may share one listener, if their base paths differ.
+
+#### 4.2.2. Service type
+
+1. `graphql:Service` is a distinct service object type without members. The members of a GraphQL service are validated by the compiler plugin (see [5.4. Compile-time validation](#54-compile-time-validation) and [6.8. Compile-time validation](#68-compile-time-validation)).
+
+#### 4.2.3. Service objects
+
+1. A service object value of type `graphql:Service` can be attached with `attach`. It is a GraphQL service when its object constructor expression is the initializer of a module-level variable, a local variable or an object field whose declared type is `graphql:Service`.
+2. A service object created in any other way, such as one returned directly from a function, is not processed by the compiler plugin, and `attach` of it returns an `Error` (see 3.3.2/r3).
+3. The base path of a service object is the name passed to `attach` (see rule 3.3.2/r2).
+
+### 4.3. Service configuration
+
+The `graphql:ServiceConfig` annotation applies to a service. An omitted annotation, and an omitted field, take the default of the table.
+
+| Field | Type | Default | Meaning |
+|---|---|---|---|
+| `maxQueryDepth` | `int` | absent | Maximum query depth. See [18. Document validation limits](#18-validation-limits). |
+| `auth` | `ListenerAuthConfig[]` | absent | Authentication and authorization. See [22. Authentication and TLS](#22-authentication-and-tls). |
+| `contextInit` | `ContextInit` | a function that creates an empty context | See [10. Context](#10-context). |
+| `cors` | `CorsConfig` | absent, treated as `{}` | See [4.4.2. CORS](#442-cors). |
+| `graphiql` | `Graphiql` | `{enabled: false, path: "graphiql", printUrl: true}` | See [19. GraphiQL](#19-graphiql). |
+| `schemaString` | `string` | `""` | Set by the compiler plugin. A user-supplied value is a compile error (`GRAPHQL_148`). |
+| `interceptors` | `Interceptor\|Interceptor[]` | `[]` | See [12. Interceptors](#12-interceptors). |
+| `introspection` | `boolean` | `true` | See [18. Document validation limits](#18-validation-limits). |
+| `validation` | `boolean` | `true` | See [18. Document validation limits](#18-validation-limits). |
+| `cacheConfig` | `ServerCacheConfig` | absent | See [17. Caching](#17-caching). |
+| `fieldCacheConfig` | `ServerCacheConfig?` | `()` | Set by the compiler plugin from the field-level `cacheConfig` values. A user-supplied value is a compile error (`GRAPHQL_148`). |
+| `queryComplexityConfig` | `QueryComplexityConfig` | absent | See [18. Document validation limits](#18-validation-limits). |
+| `documentCacheConfig` | `DocumentCacheConfig` | absent | See [17. Caching](#17-caching). |
+| `keepAlive` | `ServerKeepAliveConfig` | `{enabled: true, pingInterval: 15, pongTimeout: 15}` | See [13. Subscriptions](#13-subscriptions). |
+
+The `graphql:ResourceConfig` annotation applies to a resolver method and `graphql:InterceptorConfig` to an interceptor class. Their fields are specified in [12. Interceptors](#12-interceptors), [16. DataLoader](#16-dataloader), [17. Caching](#17-caching) and [18. Document validation limits](#18-validation-limits). The `graphql:ID` annotation is specified in [6.1.2. ID scalar](#612-id-scalar).
+
+### 4.4. Behaviour
+
+#### 4.4.1. Service configuration lookup
+
+1. The compiler plugin writes the generated schema into `schemaString` of every GraphQL service it processes. `attach` reads the service configuration, including the schema, and returns an `Error` when it is missing (see 3.3.2/r3).
+
+#### 4.4.2. CORS
+
+1. The `cors` configuration is applied to the HTTP service of the GraphQL service, and to its GraphiQL service.
+2. A request carrying an `Origin` that the configuration allows receives the matching `access-control-*` response headers. A request whose `Origin` is not allowed receives none, and the request is still processed.
+3. A preflight `OPTIONS` request is answered by the HTTP layer with status `204`.
+4. Without `cors`, the defaults of `http:CorsConfig` apply, and no `access-control-allow-origin` header is sent for a request with an `Origin`.
+
+### 4.5. Compile-time validation
+
+| Code | Severity | Condition |
+|---|---|---|
+| `GRAPHQL_107` | Error | A service declaration lists more than one listener. |
+| `GRAPHQL_148` | Error | A `ServiceConfig` annotation sets `schemaString` or `fieldCacheConfig`. |
+
+> **Note:** `GRAPHQL_107` is reported only for a service declaration. Attaching one service object to several listeners with `attach` is not a compile-time error (rule 3.3.2/r10).
+
+### 4.6. Errors
+
+The errors of `attach` are in [3.5. Errors](#35-errors).
+
+### 4.7. Interactions
+
+- The schema of the service is generated from the members of the service and the types they refer to (see [5. Schema generation](#5-schema-generation)).
+- Detaching the service from its listener does not alter its service configuration (see 3.3.3/r1).
+
+### 4.8. Example: Base paths
+
+The services are served at `/`, `/hello-graphql`, `/str/lit` and `/graphql` (rules 4.2.1/r2 to r4), and a request to `/GraphQL` does not match (rule 4.2.1/r5).
+
+```ballerina
+import ballerina/graphql;
+
+listener graphql:Listener l = new (9090);
+
+service on l {
+    resource function get r() returns string => "root";
+}
+
+service /hello\-graphql on l {
+    resource function get r() returns string => "a";
+}
+
+service "str/lit" on l {
+    resource function get r() returns string => "b";
+}
+
+service graphql:Service /graphql on l {
+    resource function get r() returns string => "c";
+}
+```
+
+### 4.9. Example: Service object
+
+The service object is a GraphQL service because it initializes a variable of type `graphql:Service` (rule 4.2.3/r1).
+
+```ballerina
+import ballerina/graphql;
+
+graphql:Service greeter = service object {
+    resource function get greeting() returns string => "Hello";
 };
-```
-
-#### 2.2.2 Service Base Path
-
-The base path is used to discover the GraphQL service to dispatch the requests. identifiers and string literals can be used as the base path, and it should be started with `/`. The base path is optional and if not provided, will be defaulted to `/`. If the base path contains any special characters, they should be escaped or defined as string literals.
-
-###### Example: Base Path
-
-```ballerina
-service hello\-graphql on new graphql:Listener(9090) {
-
-}
-```
-
-#### 2.2.3 Service Declaration
-
-The [service declaration](https://ballerina.io/spec/lang/2021R1/#section_10.2.2) is syntactic sugar for creating a service. This is the most-used approach for creating a service.
-
-###### Example: Service Declaration
-
-```ballerina
-service graphql:Service /graphql on new graphql:Listener(9090) {
-
-}
-```
-
-#### 2.2.4 Service Object Declaration
-
-A service can be instantiated using the service object. This approach provides full control of the service life cycle to the user. The listener life cycle methods can be used to handle this.
-
-###### Example: Service Object Declaration
-
-```ballerina
-graphql:Service graphqlService = service object {
-    resource function get greeting() returns string {
-        return "Hello, world!";
-    }
-}
 
 public function main() returns error? {
-    graphql:Listener graphqlListener = check new (9090);
-    check graphqlListener.attach(graphqlService, "graphql");
-    check graphqlListener.'start();
-    runtime:registerListener(graphqlListener);
+    graphql:Listener l = check new (9090);
+    check l.attach(greeter, "graphql");
+    check l.'start();
 }
 ```
 
->**Note:** The service object declaration is only supported when the service object is defined in global scope. If the service object is defined anywhere else, the schema generation will fail. This is due to a known current limitation in the Ballerina language.
+## 5. Schema generation
 
-#### 2.2.5 Service Configuration
+### 5.1. Description
 
-The `graphql:ServiceConfiguration` annotation can be used to provide additional configurations to the GraphQL service. These configurations are described in the [Service Configuration](#71-service-configuration) section.
+The compiler plugin validates each GraphQL service and generates its GraphQL schema from the service and the types reachable from it. The schema is stored in the service configuration, and it is the schema answered by introspection.
 
-### 2.3 Parser
+### 5.2. Terminology used in this section
 
-The Ballerina GraphQL parser is responsible for parsing the incoming GraphQL documents. This will parse each document and then report any errors. If the document is valid, it will return a syntax tree.
+A _resolver_ is a `resource` or `remote` method of a GraphQL service, or a `resource` method of a type reachable from it, that defines a field. A _root type_ is one of `Query`, `Mutation` and `Subscription`. The _field path_ of a field is the dot-joined names from the root type, such as `Query.profile.name`.
 
->**Note:** The Ballerina GraphQL parser is implemented as a separate module and is not exposed outside the Ballerina GraphQL package.
+### 5.3. Behaviour
 
-### 2.4 Engine
+#### 5.3.1. Root types
 
-The GraphQL engine acts as the main processing unit in the Ballerina GraphQL package. It connects all the other components in the Ballerina GraphQL service together.
+1. The generated schema always has the root type `Query`. Its fields are the resource methods with the accessor `get` of the service.
+2. The schema has the root type `Mutation` if and only if the service has at least one `remote` method. Its fields are the remote methods, named by the method name. Otherwise `__schema.mutationType` is `null`.
+3. The schema has the root type `Subscription` if and only if the service has at least one resource method with the accessor `subscribe`. Otherwise `__schema.subscriptionType` is `null`.
+4. A service MUST have at least one resource method with the accessor `get`. This applies to every service declaration and service object, including one that has remote methods only.
+5. The accessors of the resource methods of the service are `get` and `subscribe`. A resource method with another accessor is rejected.
+6. A `subscribe` resource method MUST have a path of exactly one segment, and MUST return a `stream`. The stream may be wrapped in a union with `error` and `()`. The type of the stream elements is the type of the field, and the stream itself does not appear in the schema.
+7. Members of the service that are neither resource methods nor remote methods do not define fields.
+8. The names of fields are not prefixed by `__`.
+9. The order of the fields of a type in the introspection result is _unspecified_.
 
-When a request is received by the GraphQL Listener, it dispatches the request to the GraphQL engine, where it extracts the document from the request, and then passes it to the parser. Then the parser will parse the document and return an error (if there is any) or the syntax tree to the engine. Then the engine will validate the document against the generated schema, and then if the document is valid, the engine will execute the document.
+#### 5.3.2. Field naming and hierarchical resource paths
 
-### 2.5 Client
+1. The name of a field is the name of the resource method path segment, or of the remote method, after removing escape characters. The method `'type` defines the field `type`, and `\u{0076}ersion` defines `version`.
+2. A resource path of several segments defines nested object types. Every segment but the last defines a field whose type is a non-null object type with the name of the segment, and the description `auto-generated type from hierarchical resource path`. The last segment defines the field with the type of the return value.
+3. The name of an intermediate object type is the name of its segment only, and it does not include the names of the segments before it. Two intermediate segments with the same name, in the same or in different types, therefore denote the same schema type, which has the fields of both. A query that selects a field through a type that does not provide it in the service class is _unspecified_.
+4. A path that is both a resource of its own and a prefix of another resource of the same type, such as `get profile` and `get profile/name`, is _unspecified_.
+5. A resource path MUST NOT contain a path parameter or a rest parameter, and MUST NOT be `.`.
+6. An intermediate path segment may be used in the root service and in a service class.
 
-The GraphQL client can be used to connect to a GraphQL service and retrieve data. This client supports all three GraphQL operation types: `Query`, `Mutation`, and `Subscription`. The Ballerina GraphQL client uses HTTP as the underlying protocol to execute the `Query` and `Mutation` operations, and WebSocket (using the `graphql-transport-ws` subprotocol) to execute the `Subscription` operations.
+#### 5.3.3. Arguments
 
-#### 2.5.1 Initializing the Client
+1. Every parameter of a resolver defines an argument of the field, named by the parameter name after removing escape characters, with the exception of the parameters of the types `graphql:Context` and `graphql:Field`.
+2. The type of the argument is specified in [6.5. Input types](#65-input-types). A parameter with a default value defines an argument with a default value (see 6.5.2/r6 and 6.5.2/r7).
 
-The `graphql:Client` init method requires a valid URL and optional configuration to initialize the client.
+#### 5.3.4. Nullability and lists
 
-```ballerina
-graphql:Client graphqlClient = check new (“http://localhost:9090/graphql”, {timeout: 10});
-```
+1. The type of a field is non-null, unless the declared type is a union with `()`, or is an optional record field (`T f?`), in which case it is nullable.
+2. A member of type `error` in a union is not part of the type of the field. `T|error` is the type of `T`, and `T|error|()` is the nullable type of `T`.
+3. An array type defines a list whose element type is defined by the member type, and wrapped as non-null in the same way. `int[]` is `[Int!]!`, `int?[]` is `[Int]!`, `string[]?` is `[String!]` and `string?[]?` is `[String]`.
+4. A `table<T>` return type defines the list `[T!]!`.
 
-Initializing the client does not open any subscription-related connection: the WebSocket connection is established lazily upon the first `subscribe()` call. The WebSocket URL is derived from the provided URL by mapping the `http` scheme to `ws` and the `https` scheme to `wss`, unless a separate subscription endpoint is configured (See [Subscription Configuration](#2541-subscription-configuration)).
+#### 5.3.5. Reachable types
 
-#### 2.5.2 Executing Operations
+1. A type appears in the schema if and only if it is reachable from a root type through the types of fields and arguments. A distinct service object type that no field returns, and a class that only implements such a type, are not part of the schema.
+2. Every schema has the introspection types, the scalar types that are used, and the directives `@include`, `@skip` and `@deprecated`.
 
-The GraphQL client provides a dedicated method per GraphQL operation type: `query()`, `mutate()`, and `subscribe()`. Each method takes a GraphQL document as the required argument. Since each operation type has a dedicated method, the client validates that the operation defined in the document matches the invoked method, using the GraphQL parser shipped with the package. Executing a mismatched document (e.g., passing a mutation document to the `query()` method) returns a `graphql:InvalidDocumentError` without sending the request.
+#### 5.3.6. Documentation
 
-##### 2.5.2.1 The `query()` Method
+1. The description of the service declaration, taken from its doc comment, is the `description` of `__schema`. The doc comment of a service object variable is _unspecified_.
+2. The description of a field is the description text of the doc comment of its resolver. The description of an argument is the `+ <parameter>` line of the doc comment of the resolver.
+3. The description of an object, input object or enum type is the description text of its type definition or service class. The description of an enum member is the description text of its doc comment.
+4. The description of a field of an object type that is a record is the `+ <field>` line of the doc comment of the record type definition. A doc comment on the record field itself is not used. The description of a field of an input object is the doc comment on the input record field.
+5. The text of a description can end with a line terminator, and it is _implementation-defined_.
+6. Deprecation is specified in [8. Directives](#8-directives).
 
-The `query()` method executes a GraphQL query operation. It sends a request to the specified backend URL over HTTP and data binds the response. Further, this method could take the following optional arguments.
+#### 5.3.7. Schema export
 
-* `variables` - A map containing the GraphQL variables. All the variables that may be required by the graphql document can be set via this `variables` argument.
-* `operationName` - The GraphQL operation name. If the document has more than one operation, then each operation must have a name. A single GraphQL request can only execute one operation; the operation name must be set if the document has more than one operation. Otherwise, an error is returned.
-* `headers` - A map containing headers that may be required by the graphql server to execute the operation.
+1. When the package is built with the build option `--export-endpoints`, the compiler plugin writes one `.graphql` file in the SDL form of the generated schema of every GraphQL service declaration, and an `endpoints.yaml` that lists the services with their port, base path and schema file, to the `artifact` directory of the target directory.
+2. Services that are service objects are not exported.
+3. The names of the written files are _implementation-defined_.
+4. When the compiler of the distribution does not support endpoint metadata, the warning `WARNING_211` is reported.
 
-The method definition of the `query()` API is given below.
+### 5.4. Compile-time validation
 
-```ballerina
-remote isolated function query(string document, map<anydata>? variables = (), string? operationName = (),
-    map<string|string[]>? headers = (), typedesc<GenericResponseWithErrors|record {}> targetType = <>)
-    returns targetType|ClientError;
-```
+| Code | Severity | Condition |
+|---|---|---|
+| `GRAPHQL_104` | Error | A field has no return type or returns only `()`. |
+| `GRAPHQL_105` | Error | The return type is a union whose members are only `error` and `()`. |
+| `GRAPHQL_106` | Error | A resource method of a type reachable from a field has an accessor other than `get`. |
+| `GRAPHQL_108` | Error | The return type of a field is `error` alone. |
+| `GRAPHQL_111` | Error | A field name, a record field name of a returned record, or an intermediate path segment begins with `__`. |
+| `GRAPHQL_112` | Error | The type of a field is `any` or `anydata`. |
+| `GRAPHQL_113` | Error | A service, a service class or an interface object type has no resource method with the accessor `get`. |
+| `GRAPHQL_117` | Error | A resource path contains a path parameter or a rest parameter. |
+| `GRAPHQL_118` | Error | A resource path is of another kind, such as `.`. |
+| `GRAPHQL_124` | Error | A `subscribe` resource has a path of several segments. |
+| `GRAPHQL_125` | Error | A `subscribe` resource does not return a `stream`, after removing `error` and `()` from its return type. |
+| `GRAPHQL_126` | Error | A resource method of the service has an accessor other than `get` and `subscribe`. |
+| `GRAPHQL_127` | Error | The generated schema cannot be written to the source. |
+| `WARNING_211` | Warning | Endpoint metadata export is not supported by the distribution. |
 
-##### 2.5.2.2 The `mutate()` Method
+### 5.5. Errors
 
-The `mutate()` method executes a GraphQL mutation operation. The parameters and the return type are identical to the `query()` method.
+Schema generation has no run-time errors of its own. A failure of the engine creation during attach is returned by `attach` (see 3.3.2/r4).
 
-```ballerina
-remote isolated function mutate(string document, map<anydata>? variables = (), string? operationName = (),
-    map<string|string[]>? headers = (), typedesc<GenericResponseWithErrors|record {}> targetType = <>)
-    returns targetType|ClientError;
-```
+### 5.6. Interactions
 
-##### 2.5.2.3 The `subscribe()` Method
+- The schema is used by validation and execution of every operation (see [7. Request processing](#7-request-processing)).
+- Interceptors, caching, DataLoader and Federation add or consume schema information as specified in their sections.
 
-The `subscribe()` method executes a GraphQL subscription operation and returns a stream of data-bound responses. Internally, the client lazily creates a single WebSocket connection (per `graphql:Client` instance) on the first `subscribe()` call and multiplexes all the subscription operations over it, as permitted by the `graphql-transport-ws` protocol. The protocol-level details (the `connection_init`/`connection_ack` handshake, the operation multiplexing, and the keep-alive `ping`/`pong` messages) are handled by the client transparently.
+### 5.7. Example: Hierarchical resource path
 
-The method definition of the `subscribe()` API is given below.
-
-```ballerina
-remote isolated function subscribe(string document, map<anydata>? variables = (), string? operationName = (),
-    string? id = (), typedesc<GenericResponseWithErrors|record {}> targetType = <>)
-    returns stream<targetType, ClientError?>|ClientError;
-```
-
-The `id` parameter is the unique ID for the subscription operation. If it is not provided, the client generates a UUID. The ID must be unique among the active subscriptions of the client: a duplicate ID results in a `graphql:SubscriptionError`. There is no `headers` parameter: headers for the WebSocket upgrade request and connection-scoped parameters (such as authentication tokens) can be provided via the subscription configurations (See [Subscription Configuration](#2541-subscription-configuration)).
-
-Each event of the returned stream is data-bound to the `targetType` using the same rules the `query()` method uses for a single response. The stream is terminated with `()` when the server completes the subscription, and with a `graphql:ClientError` when an error occurs (See [Client Error Handling](#63-client-error-handling)). Closing the stream using the `close()` method of the stream unsubscribes from the operation by sending a `complete` message to the server; the connection is retained for the other active and future subscriptions.
-
-When the connection is dropped abnormally, the client attempts to re-establish it if reconnection is configured, re-subscribing every active operation with the original IDs and payloads without terminating the user-facing streams. When reconnection is not configured (the default), or when all the reconnection attempts fail, every active stream is terminated with a `graphql:SubscriptionError`.
-
-###### Example: Executing a Subscription Operation
+The service has the root field `profile` of the generated type `profile`, which has the field `name` and the field `address` of the generated type `address` (rules 5.3.2/r2 and 5.3.2/r3).
 
 ```ballerina
 import ballerina/graphql;
-import ballerina/io;
 
-type DonationsResponse record {|
-    record {|int totalDonations;|} data;
-|};
-
-public function main() returns error? {
-    graphql:Client donationsClient = check new ("http://localhost:9090/donations");
-
-    stream<DonationsResponse, graphql:ClientError?> donations =
-        check donationsClient->subscribe(string `subscription { totalDonations }`);
-
-    check from DonationsResponse response in donations
-        do {
-            io:println(response.data.totalDonations);
-        };
-
-    check donationsClient->close();
+service on new graphql:Listener(9090) {
+    resource function get profile/address/city() returns string => "Albuquerque";
+    resource function get profile/name() returns string => "Walter White";
 }
 ```
 
-##### 2.5.2.4 The `close()` Method
+### 5.8. Example: Rejected root accessor
 
-The `close()` method terminates all the active subscriptions, closes the underlying WebSocket connection (if any), and marks the client as closed.
+The method is rejected with `GRAPHQL_126` (rule 5.3.1/r5).
 
 ```ballerina
-remote isolated function close() returns ClientError?;
+import ballerina/graphql;
+
+service on new graphql:Listener(9090) {
+    resource function get ok() returns string => "ok";
+    resource function post greeting() returns string => "no";
+}
 ```
 
-Closing the client sends a `complete` message per active subscription, closes the WebSocket connection with a normal closure, and terminates every active subscription stream with `()`. Invoking `close()` also abandons any in-flight reconnection attempts. After `close()` returns, any subsequent `query()`, `mutate()`, or `subscribe()` call returns a `graphql:ClientError`. Calling `close()` on an already-closed client is a no-op. The WebSocket close handshake is performed on a best-effort basis: a failure to complete it (for example, the server not echoing the close frame) is logged and does not cause `close()` to return an error, since the connection is torn down regardless.
+## 6. Type system
 
-##### 2.5.2.5 The `execute()` Method (Deprecated)
+### 6.1. Scalars
 
-The generic `execute()` method executes a GraphQL query or mutation operation, without validating the operation kind. It is deprecated in favor of the per-operation `query()` and `mutate()` methods and will be removed in a future version.
+#### 6.1.1. Built-in scalars
+
+##### 6.1.1.1. Description
+
+The scalar types are `Int`, `Float`, `String`, `Boolean` and `Decimal`, and `ID` (see [6.1.2. ID scalar](#612-id-scalar)).
+
+##### 6.1.1.2. Behaviour
+
+1. The scalar types map to the Ballerina types `int` (`Int`), `float` (`Float`), `string` (`String`), `boolean` (`Boolean`) and `decimal` (`Decimal`).
+2. `Int` has the range of `int`, 64 bits.
+3. An argument literal of type `Int` MUST be an integer literal. A float literal, even one with an integer value such as `5.0`, a string and a value outside the range of `int` are rejected with an error response and no execution.
+4. An argument literal of type `Float` is an integer or float literal. An integer literal is converted to `float`. A string is rejected.
+5. An argument literal of type `Decimal` is an integer or float literal. A string is rejected.
+6. An argument literal of type `String` MUST be a string. An integer is rejected. The string may contain any Unicode characters.
+7. An argument literal of type `Boolean` MUST be `true` or `false`. An integer is rejected.
+8. A single value is not accepted for an argument of a list type; the argument MUST be a list.
+9. `null` is accepted only by nullable arguments.
+10. The `float` values `NaN` and infinities are not representable in JSON. The representation of such a result is _unspecified_, and the response body is valid JSON.
+11. The types `byte`, `json`, `xml`, `map` (as a return type), tuples and `stream` (outside subscriptions) cannot be the types of fields and are rejected with `GRAPHQL_102`. `any` and `anydata` are rejected with `GRAPHQL_112`. The langlib subtypes `int:Signed32` and `string:Char`, and every type alias of a primitive type, are rejected with `GRAPHQL_139`.
+
+#### 6.1.2. ID scalar
+
+##### 6.1.2.1. Description
+
+The `ID` scalar identifies an object. It is declared by the `graphql:ID` annotation on a record field, a parameter or a return type.
+
+##### 6.1.2.2. Behaviour
+
+1. A field, argument or input field annotated with `graphql:ID` has the type `ID`, with the nullability of the annotated type, irrespective of its Ballerina type. An annotated array defines a list of `ID`.
+2. The annotated type is `int`, `string`, `float`, `decimal`, `uuid:Uuid`, an array of those, or a union of those with `()`.
+3. An `ID` argument accepts a string literal or an integer literal. The value is converted to the annotated Ballerina type: an integer literal converts to `string`, `int`, `float` and `decimal`, and a string converts to `string` and, if it contains a valid number, to the numeric types.
+4. An `ID` argument value that cannot be converted, such as a float literal or a non-numeric string for `int`, produces an error response with the message `ID cannot represent non ID value: <value>`, and the field is not executed.
+5. A returned `ID` value is serialized according to its Ballerina type: a `string` is a JSON string and an `int` is a JSON number.
+6. A `uuid:Uuid` `ID` argument is a string that contains the JSON representation of the `uuid:Uuid` record. The serialization of a returned `uuid:Uuid` is _unspecified_.
+
+##### 6.1.2.3. Compile-time validation
+
+| Code | Severity | Condition |
+|---|---|---|
+| `GRAPHQL_140` | Error | `graphql:ID` annotates a type that is not one of those of rule 6.1.2.2/r2. |
+
+##### 6.1.2.4. Example: ID arguments
+
+The argument `id` has type `ID!` (rule 6.1.2.2/r1). Both `id: 5` and `id: "5"` convert to `5` (rule 6.1.2.2/r3), and the field returns the JSON number `5` (rule 6.1.2.2/r5).
 
 ```ballerina
-remote isolated function execute(string document, map<anydata>? variables = (), string? operationName = (),
-    map<string|string[]>? headers = (), typedesc<GenericResponseWithErrors|record {}|json> targetType = <>)
-    returns targetType|ClientError;
+import ballerina/graphql;
+
+service on new graphql:Listener(9090) {
+    resource function get byId(@graphql:ID int id) returns @graphql:ID int => id;
+}
 ```
 
-#### 2.5.3 Client Data Binding
+### 6.2. Objects
 
-When sending a GraphQL request to a GraphQL server using the Ballerina GraphQL client, the response can be data-bound. That means the user can define the expected shape of the GraphQL response by defining a type. The data type defined by the user should be a subtype of `graphql:GenericResponseWithErrors|record{}`. Otherwise, the data binding fails with an error. The same rules apply to the single response of the `query()` and `mutate()` methods and to each event of the stream returned from the `subscribe()` method. The deprecated `execute()` method additionally allows binding to `json`.
+#### 6.2.1. Description
 
->**Note:** It is recommended to use the `graphql:GenericResponseWithErrors` or any subtype of it when retrieving a response using the `graphql:Client`.
+An object type is a record type or a service class. Each defines the fields of the object.
 
-When defining the expected type, nullable fields should be defined as a union of the field type and nil (`()`). A [Payload Binding Error](#632-payload-binding-error) can occur otherwise.
+#### 6.2.2. Behaviour
 
-###### Example: Handle Response with Data Binding
+1. A record type definition defines an object type with the name of the type, and one field per record field. A closed record and an open record are both accepted, and the rest field is not a field. The fields included by type inclusion are fields of the object.
+2. An optional record field (`T f?`) and a field of a nullable type define a nullable field (see 5.3.4/r1).
+3. A record field of type `map<T>` defines a field of type `T` with the required `String!` argument `key`, described as `[auto-generated]: The key of the value required from a map`. The value is the member of the map with the given key. Other `map` types cannot be returned.
+4. A service class, whether `distinct` or not, defines an object type with the name of the class, and one field per resource method. Resource methods may have parameters, which define arguments (see 5.3.3/r1). Methods that are not resource methods are not fields.
+5. A service class and an interface type reachable from a field MUST NOT have `remote` methods.
+6. An object type MUST have at least one field. An empty record is rejected.
+7. An object type MUST have a name. An anonymous record type, a record alias and an alias of a primitive type are rejected.
+8. A class that is not a service class cannot be returned.
+9. A type may refer to itself, directly or through other types.
+10. A record type used as an object type MUST NOT be used as an input type in the same service. Two record types with different names are different types, even if their fields are the same.
 
-This example shows how to data-bind the response to a pre-defined type. Note how the `age` field is defined as a nullable field.
+#### 6.2.3. Compile-time validation
+
+| Code | Severity | Condition |
+|---|---|---|
+| `GRAPHQL_101` | Error | A service class or an interface object type reachable from a field has a `remote` method. |
+| `GRAPHQL_102` | Error | The type of a field, a record field or a stream element is not supported (see 6.1.1.2/r11), or is an anonymous object type. |
+| `GRAPHQL_114` | Error | A record type returned by a field is used as an input type in the service. |
+| `GRAPHQL_130` | Error | An anonymous record type is the type of a field. |
+| `GRAPHQL_132` | Error | A returned class is not a service class. |
+| `GRAPHQL_139` | Error | A record type alias, or an alias of a primitive type, is used as the type of a field or argument. |
+| `GRAPHQL_146` | Error | A record type returned by a field has no fields. |
+
+#### 6.2.4. Example: Object types
+
+The type `Person` has the fields `name` and `nick` (nullable, rule 6.2.2/r2) and `tags` with the argument `key` (rule 6.2.2/r3). The class `Svc` has the field `x` with the argument `a` (rule 6.2.2/r4).
 
 ```ballerina
-type ProfileResponseWithErrors record {|
-    *graphql:GenericResponseWithErrors;
-    record {|Profile profile;|} data;
-|};
+import ballerina/graphql;
 
-type Profile record {|
+service on new graphql:Listener(9090) {
+    resource function get person() returns Person => {name: "p", tags: {a: "x"}};
+    resource function get svc() returns Svc => new;
+}
+
+type Person record {|
     string name;
-    int? age;
+    string nick?;
+    map<string> tags;
 |};
 
-public function main() returns error? {
-    graphql:Client graphqlClient = check new ("localhost:9090/graphql");
-    string document = "{ profile(id: 100) {name age} }";
-    ProfileResponseWithErrors response = check graphqlClient->query(document);
-    string name = response.data.profile.name;
-    io:println(name);
+service class Svc {
+    resource function get x(int a) returns string => "";
 }
 ```
 
-The client methods can return errors when retrieving a response from a GraphQL API. For information about handling errors, check the section [Client Error Handling](#63-client-error-handling)
+### 6.3. Unions
 
-#### 2.5.4 Client Configuration
+#### 6.3.1. Description
 
-The `graphql:Client` uses `http:Client` as its underlying implementation; this `http:Client` can be configured by providing the `graphql:ClientConfiguration` as an optional parameter via the `graphql:Client` init method.
+A union type is a Ballerina union of service classes.
 
-##### 2.5.4.1 Subscription Configuration
+#### 6.3.2. Behaviour
 
-The subscription behavior of the client can be configured using the `subscription` field of the `graphql:ClientConfiguration`, which accepts a `graphql:WebSocketConfiguration`. A nil `subscription` field does not disable subscriptions: the `subscribe()` method works with the default behavior.
+1. A union return type whose members, after removing `error` and `()`, are two or more types defines a union type. Every member MUST be a distinct service class.
+2. A union that has one member after removing `error` and `()` is the type of that member (see 5.3.4/r2).
+3. A union that has a type name, as in `type U A|B;`, has that name. An inline union has the names of its members joined by `_`, in the order of declaration, such as `A_B`, and the description `auto-generated union type from Ballerina`.
+4. The possible types of the union are its members.
+5. A union with `()` is nullable.
 
-```ballerina
-public type WebSocketConfiguration record {|
-    string? serviceUrl = ();
-    map<json>? connectionInitPayload = ();
-    decimal connectionInitTimeout = 60;
-    ReconnectConfig? reconnect = ();
-    PingMessageHandler? pingMessageHandler = ();
-    KeepAliveConfig keepAlive = {};
-    WebSocketClientConfiguration websocketConfig = {};
-|};
-```
+#### 6.3.3. Compile-time validation
 
-* `serviceUrl` - The WebSocket URL of the subscription endpoint, for the GraphQL deployments hosting subscriptions on a different endpoint than queries and mutations. If not provided, the URL is derived from the client's service URL by mapping `http` to `ws` and `https` to `wss`.
-* `connectionInitPayload` - The payload to be sent with the `connection_init` message of the `graphql-transport-ws` protocol, commonly used to pass authentication information.
-* `connectionInitTimeout` - The maximum time (in seconds) to wait for the `connection_ack` message after sending the `connection_init` message. This bounds the `graphql-transport-ws` handshake only; the WebSocket upgrade is bounded separately by the `handShakeTimeout` field of the `websocketConfig`. Both are WebSocket-scoped and independent of the client's HTTP `timeout` — the HTTP `timeout` does not affect the subscription connection establishment.
-* `reconnect` - The reconnection configurations. A nil value (the default) disables the automatic reconnection.
-* `pingMessageHandler` - The handler for the `ping` messages received from the server. If not provided, the client automatically responds to each `ping` message with a `pong` message. When a handler is provided, the client does not respond automatically; the handler owns the response entirely via the given `graphql:PingMessageCaller`. An error returned from the handler is logged and does not affect the connection. Note that these are the `ping` *messages* of the `graphql-transport-ws` protocol, which are distinct from the WebSocket protocol-level ping/pong *frames* (the latter are configurable via the `pingPongHandler` field of the `websocket:Client` configurations).
-* `keepAlive` - The client-side keep-alive configuration, described below. Enabled by default.
-* `websocketConfig` - The configurations of the underlying `websocket:Client`. This record mirrors every field of the `websocket:ClientConfiguration` except `subProtocols`: the subprotocol is not user-configurable, and the client always sets it to `graphql-transport-ws` internally. Custom headers for the WebSocket upgrade request (e.g., an `Authorization` header) can be provided via the `customHeaders` field.
+| Code | Severity | Condition |
+|---|---|---|
+| `GRAPHQL_110` | Error | A member of a union return type is not a distinct service class. One diagnostic is reported per member. |
 
-In addition to responding to the server's `ping` messages, the client proactively sends its own `ping` messages to detect a silently dropped connection (for example, a half-open connection left by an abrupt network drop). This client-side keep-alive is configured using the `graphql:KeepAliveConfig` record and is enabled by default.
+#### 6.3.4. Example: Union
+
+`U` is a union with the members `A` and `B` (rules 6.3.2/r1 and 6.3.2/r3), and `uopt` is nullable (rule 6.3.2/r5).
 
 ```ballerina
-public type KeepAliveConfig record {|
-    boolean enabled = true;
-    decimal pingInterval = 15;
-    decimal pongTimeout = 15;
-|};
-```
+import ballerina/graphql;
 
-* `enabled` - Whether the client-side keep-alive is active. When disabled, the client no longer sends its own `ping` messages, but still responds to the server's `ping` messages.
-* `pingInterval` - The interval (in seconds) at which the client sends `ping` messages.
-* `pongTimeout` - The maximum time (in seconds) to wait for the `pong` response to each `ping`. Since this is a per-ping deadline, it may be shorter than the `pingInterval` for faster detection.
-
-When a `pong` is not received within the `pongTimeout`, the connection is considered lost: the client closes it and either reconnects (when `reconnect` is configured) or terminates every active subscription stream with a `graphql:SubscriptionError`. The keep-alive configuration is validated at the client initialization: a non-positive `pingInterval` or `pongTimeout` (when enabled) results in a `graphql:ClientError`.
-
-The reconnection behavior is configured using the `graphql:ReconnectConfig` record.
-
-```ballerina
-public type ReconnectConfig record {|
-    int maxAttempts = 5;
-    decimal interval = 1;
-    float backOffFactor = 2.0;
-    decimal maxInterval = 30;
-|};
-```
-
-The reconnection attempt `n` waits `min(interval * backOffFactor^(n-1), maxInterval)` seconds before connecting. The reconnection configuration is validated at the client initialization: invalid values (e.g., a negative `interval`, a non-positive `backOffFactor`, or a `maxInterval` less than the `interval`) result in a `graphql:ClientError`.
-
-###### Example: Subscription Configuration with Authentication and Reconnection
-
-```ballerina
-graphql:Client donationsClient = check new ("https://localhost:9090/donations",
-    subscription = {
-        connectionInitPayload: {authToken: token},
-        reconnect: {maxAttempts: 3, interval: 2},
-        websocketConfig: {
-            customHeaders: {"Authorization": string `Bearer ${token}`}
-        }
-    }
-);
-```
-
-## 3. Schema Generation
-
-The GraphQL schema is generated by analyzing the Ballerina service attached to the GraphQL listener. The Ballerina GraphQL package will walk through the service and the types related to the service to generate the complete GraphQL schema.
-
-When an incompatible type is used inside a GraphQL service, a compilation error will be thrown.
-
-### 3.1 Root Types
-
-Root types are a special set of types in a GraphQL schema. These types are associated with an operation, which can be done on the GraphQL scheme. There are three root types.
-
-* `Query`
-* `Mutation`
-* `Subscription`
-
-#### 3.1.1 The `Query` Type
-
-The `Query` type is the main root type in a GraphQL schema. It is used to query the schema. The `Query` must be defined for a GraphQL schema to be valid. In Ballerina, the service itself is the schema, and each `resource` method with the `get` accessor inside a GraphQL service is mapped to a field in the root `Query` type.
-
-###### Example: Adding a Field to the `Query` Type
-
-```ballerina
 service on new graphql:Listener(9090) {
-    resource function get greeting() returns string {
-        return "Hello, World!";
-    }
+    resource function get u() returns U => new A();
+    resource function get uopt() returns U? => ();
+}
+
+type U A|B;
+
+distinct service class A {
+    resource function get a() returns string => "a";
+}
+
+distinct service class B {
+    resource function get b() returns string => "b";
 }
 ```
 
->**Note:** Since the `Query` type must be defined in a GraphQL schema, a Ballerina GraphQL service must have at least one resource method with the `get` accessor. Otherwise, the service will cause a compilation error.
+### 6.4. Enums
 
-#### 3.1.2 The `Mutation` Type
+#### 6.4.1. Description
 
-The `Mutation` type in a GraphQL schema is used to mutate the data. In Ballerina, each `remote` method inside the GraphQL service is mapped to a field in the root `Mutation` type. If no `remote` method is defined in the service, the generated schema will not have a `Mutation` type.
+A Ballerina `enum` defines an enum type.
 
-###### Example: Adding a Field to the `Mutation` Type
+#### 6.4.2. Behaviour
+
+1. The enum type has the name of the `enum`, and one value per member, named by the name of the member.
+2. The enum values of an introspection result are listed in an order that is _unspecified_.
+3. An enum literal in a query is the name of a member. A string literal, and a name that is not a member, are rejected.
+4. An enum whose members have string values other than their names is _unspecified_.
+5. The doc comment and the `@deprecated` annotation of a member are the description and deprecation of the value.
+
+#### 6.4.3. Example: Enum
+
+The values are `NORTH` and `SOUTH`. The query `{ dir(d: NORTH) }` is valid (rule 6.4.2/r3), and `{ dir(d: "NORTH") }` is rejected.
 
 ```ballerina
+import ballerina/graphql;
+
 service on new graphql:Listener(9090) {
-    remote function setName(string name) returns string {
-        //...
-    }
-}
-```
-
-As per the [GraphQL specification](https://spec.graphql.org/June2018/#sec-Mutation), the `Mutation` type is expected to perform side effects on the underlying data system. Therefore, the mutation operations should be executed serially. This is ensured in the Ballerina GraphQL package. Each remote method invocation in a request is done serially, unlike the resource method invocations, which are executed in parallel.
-
-#### 3.1.3 The `Subscription` Type
-
-The `Subscription` type in a GraphQL schema is used to continuously fetch data from a GraphQL service. In Ballerina, each `resource` method with the `subscribe` accessor inside a GraphQL service is mapped to a field in the root `Subscription` type. If the `resource` method has the `subscribe` accessor, it must return a `stream`. Otherwise, the compilation error will occur.
-
-###### Example: Adding a Field to the `Subscription` Type
-
-```ballerina
-service on new graphql:Listener(9090) {
-    resource function subscribe greetings() returns stream<stream> {
-        return ["Hello", "Hi", "Hello World!"].toStream();
-    }
-}
-```
-
-### 3.2 Wrapping Types
-
-Wrapping types are used to wrap the named types in GraphQL. A wrapping type has an underlying named type. There are two wrapping types defined in the GraphQL schema.
-
-#### 3.2.1 `NON_NULL` Type
-
-`NON_NULL` type is a wrapper type to denote that the resulting value will never be `null`. Ballerina types do not implicitly allow `nil`. Therefore, each type is inherently a `NON_NULL` type until specified explicitly otherwise. If a type is meant to be a nullable value, it should be unionized with `nil`.
-
->**Note:** `nil` (represented by `()`) is the Ballerina's version of `null`.
-
-In the following example, the type of the `name` field is `String!`. This means the `String` type is wrapped by the `NON_NULL` type.
-
-###### Example: NON_NULL Type
-
-```ballerina
-service on new graphql:Listener(9090) {
-    resource function get name returns string {
-        return "Walter White";
-    }
-}
-```
-
-To make it a nullable type, it should be unionized with `?`. The following example shows the field `name` of the type `String`. This means the `name` field can have a `null` value.
-
-###### Example: Nullable Type
-
-```ballerina
-service on new graphql:Listener(9090) {
-    resource function get name returns string? {
-        return "Walter White";
-    }
-}
-```
-
->**Note:** `?` is syntactic sugar for `|()`.
-
-#### 3.2.2 `LIST` Type
-
-The list type represents a list of values of another type. Therefore, `LIST` is considered a wrapping type. In Ballerina, a `LIST` type is defined using an array. The following represents a field called `names` of the type of `LIST` of `String!` type.
-
-###### Example: LIST Type
-
-```ballerina
-service on new graphql:Listener(9090) {
-    resource function get names() returns string[] {
-        return ["Walter White", "Jesse Pinkman"];
-    }
-}
-```
-
-### 3.3 Resource Methods
-
-Resource methods are a special kind of method in Ballerina. In the Ballerina GraphQL package, `resource` methods are used to define GraphQL object fields. The `resource` methods in a GraphQL service are validated at the compile-time.
-
-#### 3.3.1 Resource Accessor
-
-The only allowed accessors in Ballerina GraphQL resource are, `get` and `subscribe`. Any other accessor usage will result in a compilation error.
-
-###### Example: Resource Accessor
-
-```ballerina
-resource function get greeting() returns string {
-    // ...
-}
-```
-
-###### Counter Example: Resource Accessor
-
-```ballerina
-resource function post greeting() returns string {
-    // ...
-}
-```
-
-#### 3.3.2 Resource Name
-
-As the `resource` methods are mapped to a field of a GraphQL `Object` type, the resource name represents the name of the corresponding field.
-
-###### Example: Resource Name
-
-```ballerina
-resource function get greeting() returns string {
-    // ...
-}
-```
-
-In the above example, the resource represents a field named `greeting` of type `String!`. Check [Types Section](#4-types) for more information on types and fields.
-
-#### 3.3.3 Hierarchical Resource Path
-
-GraphQL represents the data as a hierarchical structure. Ballerina resources provide different ways to define this structure. Hierarchical resource paths are one approach, which is also the simplest way.
-
-The path of a resource can be defined hierarchically so that the schema generation can generate the types using the hierarchical path. When a service has resources with hierarchical resource paths, the first path segment and each intermediate path segment of a resource represent an `Object` type field. The GraphQL type represented by the return type of the `resource` method is assigned to the field represented by the leaf-level (final) path segment. Each intermediate type has the same name as the path segment. Therefore, the field name and the type name are the same for the intermediate path segments.
-
-###### Example: Hierarchical Resource Path
-
-```ballerina
-service graphql:Service on new graphql:Listener(9090) {
-    resource function get profile/address/number() returns int {
-        return 308;
-    }
-
-    resource function get profile/address/street() returns string {
-        return "Negra Arroyo Lane";
-    }
-
-    resource function get profile/address/city() returns string {
-        return "Albuquerque";
-    }
-
-    resource function get profile/name() returns string {
-        return "Walter White";
-    }
-
-    resource function get profile/age() returns int {
-        return 52;
-    }
-}
-```
-
-The above example shows how to use hierarchical resource paths to create a hierarchical data model. When the schema is generated using this service, the root `Query` operation has a single field, `profile`, as it is the only path segment at the top level. The type of this field is also `profile`, which is an `Object` type. This object type has three fields: `address`, `name`, and `age`. The type of the `address` field is also `Object` as it is an intermediate path segment (i.e. has child path segments). The name of this object type is `address`. It has three fields: the `number` (type `Int!`), the `street` (type `String!`), and the `city` (type `String!`). The `name` field is of type `String!`, and the `age` field is of type `Int!`. Check the [Types Section](#4-types) for more information on types and fields.
-
-### 3.4 Remote Methods
-
-The `remote` methods are used to define the fields of the `Mutation` type in a GraphQL schema. Remote methods are validated at the compile-time.
-
->**Note:** The `resource` and `remote` methods are called __*resolvers*__ in GraphQL terminology. Therefore, in this spec, sometimes the term __*resolver*__ is used to refer `resource` and `remote` methods.
-
-#### 3.4.1 Remote Method Name
-
-The name of the `remote` method is the name of the corresponding GraphQL field in the `Mutation` type.
-
-### 3.5 Documentation
-
-A GraphQL schema can have documentation for the types, fields, enums, schema, etc.
-
-In Ballerina, the Ballerina doc comments can be used to add documentation for the generated schema. Each comment belonging to a field, argument, or enum will be applied to the particular GraphQL schema member.
-
-###### Example: Documentation
-
-```ballerina
-# Service to query people database.
-service on new graphql:Listener(9090) {
-
-    # Returns a profile with the given ID.
-    #
-    # + id - The ID of the profile
-    # + return - The profile with the given ID
-    resource function get profile(int id) returns Profile {
-        // ...
-    }
-}
-
-# Represents a profile.
-#
-# + id - The ID of the profile
-# + name - The name of the profile
-# + age - The age of the profile
-public type Profile record {|
-    int id;
-    string name;
-    int age;
-|};
-```
-
-This will generate the documentation for all the fields of the `Query` type including the field descriptions of the `Profile` type.
-
->**Note:** When a field or an argument name contains Unicode characters or any other escape characters, they are unescaped when generating the schema.
-
-###### Example: Escaping Characters
-
-```ballerina
-service on new graphql:Listener(9090) {
-    resource function get 'type(string 'version) returns string {
-        return "";
-    }
-
-    resource function get name(string \u{0076}ersion) returns string {
-        return "";
-    }
-}
-```
-
-The above code will generate the following schema:
-
-```graphql
-type Query {
-    type(version: String!): String!
-    name(version: String!): String!
-}
-```
-
-## 4. Types
-
-GraphQL type system is represented using a hierarchical structure. Type is the fundamental unit of any GraphQL schema.
-
-### 4.1 Scalars
-
-Scalar types represent primitive leaf values in the GraphQL type system. The following built-in types are supported in the Ballerina GraphQL package. Scalar values are represented by the primitive types in Ballerina.
-
-#### 4.1.1 Int
-
-The `Int` type is represented using the `int` type in Ballerina.
-
-#### 4.1.2 Float
-
-The `Float` type is represented using the `float` type in Ballerina.
-
->**Note:** When used as an input value type, both integer and float values are accepted as valid inputs.
-
-#### 4.1.3 String
-
-The `String` type is represented using the `string` type in Ballerina. It can represent Unicode values.
-
-#### 4.1.4 Boolean
-
-The `Boolean` type is represented using the `boolean` type in Ballerina.
-
-#### 4.1.5 ID
-
-The `ID` scalar type represents a unique identifier, often used to re-fetch an object or as the key for a cache. The `ID` type is serialized in the same way as a `String`; however, it is not intended to be human-readable.
-
-In Ballerina, the `ID` type is represented using the [`@graphql:ID` annotation](#74-id-annotation). The following Ballerina types are supported as `ID` types.
-
-* `int`
-* `string`
-* `float`
-* `decimal`
-* `uuid:Uuid` (From the `ballerina/uuid` module)
-
-When the `@graphql:ID` annotation is used, the generated schema will show the field type as `ID`, regardless of the actual type of the field.
-
->**Note:** If the `@graphql:ID` annotation is used for a field, the values of those fields will always be serialized as strings.
-
->**Note:** Applying a `@graphql:ID` annotation to an array indicates it as a list of `ID` elements.
-
-###### Example: ID Scalar Type
-
-```ballerina
-service on new graphql:Listener(9090) {
-
-    resource function get profileById(@graphql:ID int id) returns Profile {
-        // ...
-    }
-
-    resource function get profileByIds(@graphql:ID int[] ids) returns Profile[] {
-        // ...
-    }
-
-    resource function get studentByStringId(@graphql:ID string id) returns Student {
-        // ...
-    }
-
-    resource function get studentByUuidId(@graphql:ID uuid:Uuid id) returns Student {
-        // ...
-    }
-}
-
-public type Profile record {|
-    @graphql:ID int id;
-    string name;
-    int age;
-|};
-
-public distinct service class Student {
-    final string id;
-    final string name;
-
-    function init(string id, string name) {
-        self.id = id;
-        self.name = name;
-    }
-
-    resource function get id() returns @graphql:ID string {
-        return self.id;
-    }
-
-    resource function get name() returns string {
-        return self.name;
-    }
-}
-```
-
-Apart from the above types, the `decimal` type can also be used inside a GraphQL service, which will create the `Decimal` scalar type in the corresponding GraphQL schema.
-
-### 4.2 Objects
-
-Objects represent the intermediate levels of the type hierarchy. Objects can have a list of named fields, each of which has a specific type.
-
-In Ballerina, a GraphQL object type can be represented using either a service type or a record type.
-
-#### 4.2.1 Record Type as Object
-
-A Ballerina record type can be used as an Object type in GraphQL. Each record field is mapped to a field in the GraphQL object and the type of the record field will be mapped to the type of the corresponding GraphQL field.
-
->**Note:** A GraphQL object must have at least one field. Therefore, an empty record type cannot be used as an object type in GraphQL, and using an empty record type will result in a compilation error.
-
-###### Example: Record Type as Object
-
-```ballerina
-service on new graphql:Listener(9090) {
-    resource function get profile() returns Profile {
-        return {name: "Walter White", age: 52};
-    }
-}
-
-type Profile record {|
-    string name;
-    int age;
-|};
-```
-
->**Note:** Even though anonymous record types are supported in Ballerina, they cannot be used as types in a GraphQL schema. This is because a type in a GraphQL schema must have a name. Therefore, if an anonymous record is used in a GraphQL service, it will result in a compilation error.
-
->**Note:** Alias types of record types are not allowed to be used as object types in a GraphQL schema. If there is a need to utilize fields from an existing type repeatedly, ballerina type inclusion can be used.
-
->**Hint:** Open records are supported in GraphQL services, but they do not make sense in the context of GraphQL since a GraphQL type cannot have dynamic fields. Therefore, it is recommended to use closed records in GraphQL services unless it is absolutely needed.
-
-#### 4.2.2 Service Type as Object
-
-A Ballerina service type can be used as an `Object` type in GraphQL. Similar to the `Query` type, each resource method inside a service type represents a field of the object.
-
-Since GraphQL only allows mutations at the top level and the `remote` methods are used to represent the `Mutation` type, any service type used to represent a GraphQL `Object` cannot have `remote` methods inside it.
-
->**Note:** As per the GraphQL spec, only the root type can have `Mutation`s. Therefore, defining `remote` methods inside subsequent object types does not make any sense.
-
-The `resource` methods in these service types can have input parameters. These input parameters are mapped to arguments in the corresponding field.
-
->**Note:** The service types representing an `Object` can be either `distinct` or non-distinct type. But if a service type is used as a member of a `Union` type, they must be `distinct` service classes.
-
-###### Example: Service Type as Object
-
-```ballerina
-service on new graphql:Listener(9090) {
-    resource function get profile() returns Profile {
-        return new ("Walter White", 52);
-    }
-}
-
-service class Profile {
-    private final string name;
-    private final int age;
-
-    function init(string name, int age) {
-        self.name = name;
-        self.age = age;
-    }
-
-    resource function get name() returns string {
-        return self.name;
-    }
-
-    resource function get age() returns int {
-        return self.age;
-    }
-}
-```
-
->**Note:** Although both the record and service type can be used to represent the `Object` type, using record type as `Object` has limitations. For example, a field represented as a record field can not have an input argument, as opposed to a field represented using a `resource` method in a service class.
-
-### 4.3 Unions
-
-GraphQL `Union` type represents an object that could be one of a list of possible GraphQL `Object` types but provides no guarantee for common fields in the member types. Ballerina has first-class support for union types. The Ballerina GraphQL package uses this feature to define `Union` types in a schema.
-
-In Ballerina, only `distinct` `service` classes are supported as union-type members. The reason behind this is the difference between GraphQL and the Ballerina type systems. The Ballerina is a structurally-typed language whereas GraphQL is a nominally-typed language. The `distinct` types of Ballerina have similar behavior to nominal types. If one or more member type in a union type is not a `distinct` `service` class, a compilation error will occur.
-
-###### Example: Union Types
-
-In the following example, two `distinct` service types are defined first, `Teacher` and `Student`. Then a `Union` type is defined using Ballerina syntax for defining union types. The resource method in the GraphQL service returns the union type.
-
-```ballerina
-service on new graphql:Listener(9090) {
-    resource function get profile() returns Profile {
-        return new Teacher("Walter White", "Chemistry");
-    }
-}
-
-distinct service class Teacher {
-    private final string name;
-    private final string subject;
-
-    function init(string name, string subject) {
-        self.name = name;
-        self.subject = subject;
-    }
-
-    resource function get name() returns string {
-        return self.name;
-    }
-
-    resource function get subject() returns string {
-        return self.subject;
-    }
-}
-
-distinct service class Student {
-    private final string name;
-    private final float gpa;
-
-    function init(string name, int gpa) {
-        self.name = name;
-        self.gpa = gpa;
-    }
-
-    resource function get name() returns string {
-        return self.name;
-    }
-
-    resource function get gpa() returns float {
-        return self.gpa;
-    }
-}
-
-type Profile Teacher|Student; // Defining the union type
-```
-
-### 4.4 Enums
-
-In GraphQL, the `Enum` type represents leaf values in the GraphQL schema, similar to the `Scalar` types. But the `Enum` types describe the set of possible values. In Ballerina, the `enum` type is used to define the `Enum` type in GraphQL.
-
-###### Example: Enums
-
-```ballerina
-service on new graphql:Listener(9090) {
-    resource function get direction() returns Direction {
-        return NORTH;
-    }
+    resource function get dir(Direction d) returns Direction => d;
 }
 
 enum Direction {
     NORTH,
-    EAST,
-    SOUTH,
-    WEST
+    SOUTH
 }
 ```
 
->**Note:** While it is possible to assign a `string` value to an `enum` member in the Ballerina language, the GraphQL specification does not support this behaviour. Therefore, it's not recommended to use `string` values for `enum` members when defining an `enum` type for use in a `graphql:Service`. Using `string` values for `enum` members may result in an invalid generated schema.
+### 6.5. Input types
 
-### 4.5 Input Types
+#### 6.5.1. Description
 
-In GraphQL, a field can have zero or more input arguments. These arguments can be either a [`Scalar` type](#41-scalars), an [`Enum` type](#44-enums), or an [`INPUT_OBJECT` type](#452-input-objects).
+The parameters of a resolver, and the fields of the records used as parameter types, are input types.
 
-#### 4.5.1 Input Union Types
+#### 6.5.2. Behaviour
 
-An input type can be a Ballerina union type, if and only if the union consists of one of the supported types and the other member type is `nil`. A union with nil means the input type is nullable. Any other union type will result in a compilation error.
+1. An input type is a scalar, an enum, a record, an array of an input type, or one of those in a union with `()`. An array of arrays is accepted.
+2. A record used as an input type defines an input object with the name of the record, and a field per record field, with nullability as in 5.3.4/r1. An optional record field is nullable.
+3. A record type used as an input type MUST have at least one field, MUST have a name, and MUST NOT be used as an object type in the service. A record that is an alias is rejected.
+4. A union input type MUST have exactly one member other than `()`. A union with `error` is rejected.
+5. An input record field with a type that does not satisfy rule 1 is rejected.
+6. A parameter or an input record field with a default value is not required, even when its type is non-null. An omitted argument takes the default value. The argument value `null` is accepted only if the type is nullable.
+7. The schema shows a default value, for a parameter or an input record field, as follows: a literal in its source text, so that `"x"` is `"x"` and `5` is `5`; a list constructor as `[<members>]`; a mapping constructor as `{<name> : <value>, ...}`; a constant or an enum member as its value or name. A default value of `()` is not shown. Any other expression is shown as `""`.
+8. The default value that is a string constant is shown as a string literal, with quotation marks.
+9. A field of an input record that is deprecated gets a warning, and its deprecation is not part of the schema.
+10. The description of an input object field is as specified in 5.3.6/r4.
 
-###### Example: Input Union Types
+#### 6.5.3. Compile-time validation
 
-```ballerina
-service on new graphql:Listener(9090) {
-    resource function get greet(string? name) returns string {
-        if name is string {
-            return string `Hello, ${name}`;
-        }
-        return "Hello, world!";
-    }
-}
-```
+| Code | Severity | Condition |
+|---|---|---|
+| `GRAPHQL_103` | Error | A parameter has an unsupported type, such as `json`, `map`, `byte[]`, `any`, `anydata`, `error`, `table`, or a class, or an `error` member in a union. |
+| `GRAPHQL_115` | Error | A record type used as an input type is used as an object type in the service. |
+| `GRAPHQL_121` | Error | A union input type has no member other than `error` and `()`. |
+| `GRAPHQL_122` | Error | A union input type has more than one member other than `()`. |
+| `GRAPHQL_131` | Error | An anonymous record type is a parameter type. |
+| `GRAPHQL_147` | Error | A record used as an input type has no fields. |
+| `GRAPHQL_201` | Warning | A field of an input record is annotated `@deprecated`. |
+| `GRAPHQL_205` | Warning | The default value of a parameter or input field cannot be inferred at compile time. |
+| `GRAPHQL_206` | Warning | A mapping constructor in a default value has a member that is not a key-value pair. |
+| `GRAPHQL_207` | Warning | A default value is neither a literal nor a list, mapping or constant expression. |
+| `GRAPHQL_208` | Warning | A list constructor in a default value has a spread member. |
+| `WARNING_209` | Warning | A default value of a field of an input record cannot be validated because the included record is defined in another module. |
+| `WARNING_210` | Warning | The default values of an input record cannot be validated because the record is defined in another module. |
 
-###### Counter Example: Invalid Input Union Types
+#### 6.5.4. Example: Input object with defaults
 
-```ballerina
-service on new graphql:Listener(9090) {
-    resource function get greeting(string|error name) returns string { // Results in a compilation error
-        return "Hello, World!"
-    }
-}
-```
-
-#### 4.5.2 Input Objects
-
-Although `Scalar` and `enum` types can be used as input and output types without a limitation, an object type can not be used as an input type and an output type at the same time. Therefore, separate kinds of objects are used to define input objects.
-
-In Ballerina, a `record` type can be used as an input object. When a `record` type is used as the type of the input argument of a `resource` or `remote` method in a GraphQL service (or in a `resource` method in a `service` type returned from the GraphQL service), it is mapped to an `INPUT_OBJECT` type in GraphQL.
-
->**Note:** A GraphQL input object must have at least one field. Therefore, an empty record type cannot be used as an input object type in GraphQL, and using an empty record type will result in a compilation error.
-
->**Note:** Since GraphQL schema can not use the same type as an input and an output type when a record type is used as an input and an output, a compilation error will be thrown.
-
->**Note:** Alias types of record types are not allowed to be used as input object types in a GraphQL schema. If there is a need to utilize fields from an existing type repeatedly, ballerina type inclusion can be used.
-
-###### Example: Input Objects
+The argument `f` has type `Filter!`, and `{ inp }` is valid because `f` has a default (rule 6.5.2/r6). The default of `Filter.dir` is shown as `NORTH` (rule 6.5.2/r7).
 
 ```ballerina
+import ballerina/graphql;
+
 service on new graphql:Listener(9090) {
-    resource function get author(Book book) returns string {
-        return book.author;
-    }
+    resource function get inp(Filter f = {name: "x"}) returns string => f.name;
 }
 
-type Book record {|
-    string title;
-    string author;
+type Filter record {|
+    string name;
+    string[] tags = [];
+    Direction dir = NORTH;
 |};
-```
 
-#### 4.5.3 Default Values
-
-The input arguments of a GraphQL field can have default values. In Ballerina, this is allowed by providing default values to input parameters of a `resource` or `remote` method that represents a GraphQL field. When a `resource` or `remote` method input parameter has a default value, it will be added to the generated GraphQL schema. Then, the input parameter can be omitted in the GraphQL document, even if the input type is `NON_NULL`.
-
->**Note:** To generate a schema with a valid default value, remember to use either a literal value, a list constructor expression, or a mapping constructor expression for the default parameters or input object fields. The generated schema will use an empty string if the default value is not one of the mentioned types of expressions. Avoid using other types of expressions, such as variable assignment, as they may result in an invalid schema.
-
-###### Example: Default Values
-
-```ballerina
-resource function get greeting(string name = "Stranger") returns string {
-    return "Hello, " + name;
+enum Direction {
+    NORTH,
+    SOUTH
 }
 ```
 
-### 4.6 Interfaces
+#### 6.5.5. Example: Invalid input union
 
-In GraphQL, an interface can be used to define a set of common fields for objects. Then the `Object` types can implement the interface with the common fields and optionally, additional fields.
-
-In Ballerina, `distinct` `service` objects can be used to define GraphQL interfaces. The other `distinct` `service` classes can be used to implement the interface. To implement an interface, the intended interface type should be added as an included type in the service types that implement the interface. All the service classes that are implementing the interface must provide the implementation for all resource methods declared in the interface, and they can define additional resource methods for additional fields.
-
-> **Note:** If an included service object type is not returning from a GraphQL `resource` or `remote` method, it will not be considered as an interface, even if it is included in another service type.
-
-Non-distinct `service` objects and `service` classes can not be used to define or implement GraphQL interfaces.
-
->**Note**: In order to be recognized as GraphQL objects or interfaces, the Ballerina `service` `object`s and `service` `class`es must be defined within the same module as the GraphQL service.
-
-###### Example: Interfaces
+The parameter is rejected with `GRAPHQL_103` for the `error` member (rule 6.5.2/r4).
 
 ```ballerina
-public type Profile distinct service object {
-    isolated resource function get name() returns string;
-};
-
-# Represents a Student as a class.
-public isolated distinct service class Student {
-    *Profile;
-    final string name;
-    final int id;
-
-    isolated function init(string name, int id) {
-        self.name = name;
-        self.id = id;
-    }
-
-    isolated resource function get name() returns string {
-        return self.name;
-    }
-
-    isolated resource function get id() returns int {
-        return self.id;
-    }
-}
-
-# Represents a Teacher as a class.
-public isolated distinct service class Teacher {
-    *Profile;
-    final string name;
-    final string subject;
-
-    isolated function init(string name, string subject) {
-        self.name = name;
-        self.subject = subject;
-    }
-
-    isolated resource function get name() returns string {
-        return self.name;
-    }
-
-    isolated resource function get subject() returns string {
-        return self.subject;
-    }
-}
-```
-
-In the above example, the `Profile` object is an interface. The `Student` and `Teacher` classes are `Object` types that implement the `Profile` interface.
-
-###### Counter Example: Invalid Interfaces
-
-```ballerina
-public type Profile service object {
-    resource function get name() returns string;
-};
-
-public isolated service class Student {
-    *Profile;
-    final string name;
-    final int id;
-
-    isolated function init(string name, int id) {
-        self.name = name;
-        self.id = id;
-    }
-
-    isolated resource function get name() returns string {
-        return self.name;
-    }
-
-    isolated resource function get id() returns int {
-        return self.id;
-    }
-}
+import ballerina/graphql;
 
 service on new graphql:Listener(9090) {
-    resource function get profile() returns Profile {
-        return new Student("Walter White", 52);
-    }
+    resource function get greeting(string|error name) returns string => "Hello";
 }
 ```
 
-The above example results in a compilation error because the `Profile` object is not a `distinct` object, and the `Student` class is not a `distinct` class.
+### 6.6. Interfaces
 
-#### 4.6.1 Interfaces Implementing Interfaces
+#### 6.6.1. Description
 
-In GraphQL, an interface can implement another interface. The implementing interface must define each field that is specified by the implemented interface. Interface definitions must not contain cyclic references nor implement themselves.
+A distinct service object type that is returned by a field defines a GraphQL interface. A distinct service class that includes it defines an object type that implements the interface.
 
-In Ballerina, `distinct` `service` objects can be included in other `distinct` `service` objects to achieve interface-implementing interface functionality. Including these interface objects, to itself or cyclically within other interface objects results in a compilation error.
+#### 6.6.2. Behaviour
 
-An `Object` type that implements an interface must implement all the fields from that interface and its parent interfaces.
+1. An interface has the fields of the resource methods of the object type. The interface and its implementations MUST be distinct, and the implementations MUST implement every resource method of the interface.
+2. An implementing class has the fields of the interface and of its own resource methods, and lists the interface in its `interfaces`.
+3. An interface may include other interfaces. An implementing class lists all interfaces it implements, directly or through other interfaces.
+4. The `possibleTypes` of an interface are the classes that implement it, directly or through other interfaces.
+5. An interface MUST NOT contain `remote` methods, and MUST have at least one resource method.
+6. An object type in a field that returns an interface may be any implementing class.
 
-###### Example: Interfaces Implementing Interfaces
+#### 6.6.3. Compile-time validation
+
+| Code | Severity | Condition |
+|---|---|---|
+| `GRAPHQL_116` | Error | A service object type used as an interface is not `distinct`. |
+| `GRAPHQL_123` | Error | A class that implements an interface is not `distinct`. |
+
+#### 6.6.4. Example: Interfaces
+
+`Resource` includes `Node`. `Image` has the fields `id`, `url` and `thumb`, and implements `Node` and `Resource` (rules 6.6.2/r2 and 6.6.2/r3).
 
 ```ballerina
-service on new graphql:Listener(9000) {
-    resource function get node() returns Node {
-        return new Image("001", "https://ballerina.io/images/ballerina-logo-white.svg", "logo");
-    }
+import ballerina/graphql;
+
+service on new graphql:Listener(9090) {
+    resource function get node() returns Node => new Image();
 }
 
 public type Node distinct service object {
@@ -1322,2387 +1094,1032 @@ public type Resource distinct service object {
     resource function get url() returns string;
 };
 
-public isolated distinct service class Image {
+public distinct service class Image {
     *Resource;
 
-    final string id;
-    final string url;
-    final string thumbnail;
-
-    isolated function init(string id, string url, string thumbnail) {
-        self.id = id;
-        self.url = url;
-        self.thumbnail = thumbnail;
-    }
-
-    isolated resource function get id() returns string {
-        return self.id;
-    }
-
-    isolated resource function get url() returns string {
-        return self.url;
-    }
-
-    isolated resource function get thumbnail() returns string {
-        return self.thumbnail;
-    }
+    resource function get id() returns string => "1";
+    resource function get url() returns string => "u";
+    resource function get thumb() returns string => "t";
 }
 ```
 
-In the above example, the `Node` and `Resource` objects are interfaces. The `Resource` interface implements the `Node` interface. The `Image` class is an `Object` type that implements the `Resource` interface. Since the `Image` object implements the `Resource` interface and the `Resource` interface implements the `Node` interface, the `Image` object must implement the fields from both interfaces.
+#### 6.6.5. Example: Non-distinct interface
 
-## 5. Directives
-
-Ballerina GraphQL services support three default directives.
-
-### 5.1 @skip
-
-The `@skip` directive is used to skip a field execution depending on a given condition. It can be used on a field, fragment spread, or inline fragment. The directive expects exactly one argument `if`, which is of type `Boolean!`.
-
-The field is skipped if the value of the `if` argument is `true`.
-
-###### Example: @skip
-
-In the following query, the `name` field will not be queried if the variable `skipName` is `true`.
-
-```graphql
-query getProfile ($skipName: Boolean!) {
-    profile(id: 1) {
-        name @skip(if: $skipName)
-        age
-    }
-}
-```
-
-### 5.2 @include
-
-The `@include` directive is used to include a field execution depending on a given condition. It can be used on a field, fragment spread, or inline fragment. The directive expects exactly one argument `if`, which is of type `Boolean!`.
-
-The field is included if the value of the `if` argument is `true`.
-
-###### Example: @include
-
-In the following query, the `name` field will be queried only if the variable `includeName` is `true`.
-
-```graphql
-query getProfile ($includeName: Boolean!) {
-    profile(id: 1) {
-        name @include(if: $includeName)
-        age
-    }
-}
-```
-
->**Note:** Neither the `@skip` nor the `@include` has precedence over the other. In the case that both the `@skip` and `@include` directives are provided on the same field or fragment, it will be queried only if the `@skip` condition is `false` and the `@include` condition is `true`. Stated conversely, the field or fragment will not be queried if either the `@skip` condition is `true` or the `@include` condition is `false`.
-
-### 5.3 Deprecated
-
-The `@deprecated` directive is used to indicate a deprecated field on a type or a deprecated enum value. Deprecation can use a deprecation reason as a string, which is formatted using Markdown syntax.
-
-The `@deprecated` directive has one argument, `reason`, which is of type `String`.
-
-The Ballerina GraphQL package uses the Ballerina's in-built `@deprecated` annotation to deprecate a field (`resource`/`remote` methods or `record` fields) or an `enum` value. The deprecation reason can be provided as a part of the doc comment of the particular schema member.
-
-###### Example: Using the `@deprecated` Annotation
-
-The following code shows how to mark a field and an enum value as deprecated with the deprecation reason.
+The interface `Profile` is not distinct and is rejected with `GRAPHQL_116` (rule 6.6.1).
 
 ```ballerina
 import ballerina/graphql;
 
+public type Profile service object {
+    resource function get name() returns string;
+};
+
+public distinct service class Student {
+    *Profile;
+    resource function get name() returns string => "n";
+}
+
 service on new graphql:Listener(9090) {
-
-    # Greets back with a customized greeting with the provided name.
-    # + name - The name of the person to greet
-    # + return - The customized greeting message
-    # # Deprecated
-    # The `hello` field is deprecated. Use the `greeting` field instead of this.
-    @deprecated
-    resource function get hello(string name) returns string {
-        return "Hello, " + name;
-    }
-
-    # Return the name of the member
-    # + return - The full name of the member
-    resource function get name() returns Name {
-        return {first: "John", last: ""};
-    }
-
-    # Returns the current admission status of the pub.
-    # + return - The current admission status of the pub
-    resource function get status() returns Status {
-        return OPEN;
-    }
+    resource function get profile() returns Profile => new Student();
 }
-
-# Represents the different admission statuses of the pub.
-public enum Status {
-    # Open for everyone
-    OPEN,
-    # Pub is closed
-    CLOSED,
-    # Only the members are allowed
-    MEMBERS_ONLY,
-    # Only the VIPs are allowed
-    VIP,
-    # A private party is being held, only invitees are allowed
-    # # Deprecated
-    # Private parties are no longer supported
-    @deprecated
-    PRIVATE_PARTY
-}
-
-# Represents the name of the member.
-type Name record {|
-    # The first name
-    string first;
-    # The last name
-    # # Deprecated
-    # This field is deprecated
-    @deprecated
-    string last;
-|};
 ```
 
-In the above service, the generated schema will indicate that the `hello` field of the `Query` type, the `PRIVATE_PARTY` value of the `Status` enum type and the `last` field of the `Name` type are deprecated, with the reasons provided in the doc comments. (The reason will be the line after the `# # Deprecated` line.)
+### 6.7. Type identity
 
-## 6. Errors
+1. Types are identified by name in the schema. A name that is the name of two types of a service is _unspecified_.
+2. The names `Query`, `Mutation` and `Subscription` denote the root types.
 
-### 6.1 Error Detail Record
+### 6.8. Compile-time validation
 
-The `graphql:ErrorDetail` is used to describe an error (according to the [GraphQL specification](https://spec.graphql.org/October2021/#sec-Errors)) occurred in a GraphQL response. It contains the following fields.
+The diagnostics of types are in the subsections they apply to: [6.1.2.3](#6123-compile-time-validation), [6.2.3](#623-compile-time-validation), [6.3.3](#633-compile-time-validation), [6.5.3](#653-compile-time-validation) and [6.6.3](#663-compile-time-validation). The other diagnostics of schema generation are in [5.4. Compile-time validation](#54-compile-time-validation).
 
-#### 6.1.1 Message
+### 6.9. Errors
 
-The `message` contains the error message from the particular error.
+The errors of argument and result processing are specified in [9. Errors](#9-errors).
 
-#### 6.1.2 Locations
+## 7. Request processing
 
-The `locations` field contains the locations of the GraphQL document associated with the error. There can be cases where more than one location can cause the error, therefore, this field is an array of locations. There are also cases where a location can not be associated with an error, therefore, this field is optional.
+This section specifies how a GraphQL request received over HTTP is read, parsed, validated, executed and answered. The subscription transport (WebSocket) is specified in the subscriptions section; the file upload request format is specified in the file upload section.
 
-##### 6.1.3 Path
+### 7.1. Request transport
 
-The `path` field is an array of `Int` and `String`, that points to a particular path of the document tree associated with the error. This field will have a value only when a particular error has occurred at the execution phase. Therefore, this field is optional.
+#### 7.1.1. Description
 
-##### 6.1.4 Extensions
+A GraphQL request is carried in an HTTP `GET` or `POST` request to the base path of the service. The service extracts the document, the operation name and the variable values from the HTTP request, and answers with a JSON response.
 
-The `extensions` field is an optional field containing a map with `string` keys. This can be used to send additional metadata related to the error.
+#### 7.1.2. Behaviour
 
-### 6.2 Service Error Handling
+1. The service accepts HTTP `GET` and `POST` requests at its base path. A request with any other method is answered with status `405` by the underlying HTTP service.
+2. For every `GET` and `POST` request the service first creates the context, then authenticates the request, and then processes the request as specified in this section. A failure in an earlier step ends the request.
+3. A `GET` request MUST carry a non-empty `query` query parameter, which holds the document. Otherwise the request is rejected with status `400` and a `text/plain` body.
+4. For a `GET` request, the `operationName` query parameter, when present, holds the operation name.
+5. For a `GET` request, the handling of the `variables` query parameter is _unspecified_.
+6. A `POST` request is dispatched on its `Content-Type` header value:
+    1. The value `application/json` selects the JSON body format (rules 7 to 10).
+    2. The value `application/graphql` is rejected with status `400` and a `text/plain` body.
+    3. A value that contains `multipart/form-data` selects the multipart format, which is specified in the file upload section.
+    4. Any other value, including an absent header and `application/json` followed by parameters such as `charset`, is rejected with status `400` and a `text/plain` body.
+7. A JSON body MUST be a JSON object whose `query` property is a non-empty string holding the document. Otherwise the request is rejected with status `400` and a `text/plain` body.
+8. The `variables` property is optional. An absent or `null` value means that no variable values are provided. A JSON object provides the variable values. Any other JSON type causes the request to be rejected with status `400` and a `text/plain` body.
+9. The `operationName` property is used as the operation name when it is a string. A value of any other JSON type, including `null`, is ignored as if the property were absent.
+10. Any other property of the JSON body is ignored.
+11. A request that passes rules 3 to 10 is processed as specified in [Processing phases](#72-processing-phases). The response body of such a request is a JSON object and its `Content-Type` is `application/json`.
 
-A GraphQL service can return errors so that the client can handle them. The Ballerina errors types are used to return errors to the GraphQL client. The Ballerina GraphQL service will convert the Ballerina errors to GraphQL errors and send them to the client.
+#### 7.1.3. Errors
 
-#### 6.2.1 Returning Errors
+| Condition                                                        | Status | Response                  |
+|------------------------------------------------------------------|--------|---------------------------|
+| `GET` without a non-empty `query` parameter (rule 3)             | `400`  | `text/plain` message      |
+| `POST` with an unsupported `Content-Type` (rule 6)               | `400`  | `text/plain` message      |
+| JSON body that is not an object, or has no valid `query` (rule 7) | `400`  | `text/plain` message      |
+| `variables` of an invalid type (rule 8)                          | `400`  | `text/plain` message      |
+| HTTP method other than `GET` and `POST` (rule 1)                 | `405`  | produced by the HTTP service |
 
-A Ballerina `resource` or `remote` method representing a GraphQL object field can return an error. When an error is returned, it will be added to the `errors` field in the GraphQL response. The shape of the error object is described in the [Error Detail Record](#61-error-detail-record) section.
+The text of a `text/plain` message is _implementation-defined_.
 
-When an error is returned from a GraphQL resolver, the error message is added as the message of the error, and the location of the document that caused the error will be added to the `locations` field. The path of the error (from the root of the document) will be added as the path in the error response. The `extensions` field is added only when the error carries extensions, as described in the [Returning Errors with Extensions](#623-returning-errors-with-extensions) section.
+#### 7.1.4. Interactions
 
-If a resolver execution results in an error that is not sent with extensions, the stacktrace of the error will be logged to the `stderr` of the server.
+- The context initializer function and the authentication of the service run before the request is read (rule 2). An error returned by the context initializer function is answered as specified in [Error response format](#91-error-response-format).
+- A `POST` request with a `multipart/form-data` content type is processed as specified in the file upload section, after which the `operations` part is processed as a JSON body.
+- A subscription operation received over HTTP is not executed as a subscription, see [Operations](#74-operations).
 
-###### Example: Returning Errors
+#### 7.1.5. Example: POST request with variables
+
+The following request selects the operation `Greeting` and provides one variable value. It illustrates rules 6.1, 7, 8 and 9.
+
+```http
+POST /graphql HTTP/1.1
+Content-Type: application/json
+
+{"query": "query Greeting($n: String!) { greet(name: $n) }", "operationName": "Greeting", "variables": {"n": "Ann"}}
+```
+
+#### 7.1.6. Example: Rejected request
+
+A `POST` request with the header `Content-Type: application/json; charset=utf-8` is answered with status `400` and a `text/plain` body, as stated in rule 6.4.
+
+### 7.2. Processing phases
+
+#### 7.2.1. Description
+
+The service processes the document of a request in phases: parsing, operation selection, validation, execution and response formatting. The phases before execution decide whether any resolver runs at all.
+
+#### 7.2.2. Behaviour
+
+1. The phases run in this order: parsing ([Document syntax](#73-document-syntax)), operation selection ([Operations](#74-operations)), validation ([Document validation](#75-document-validation)), execution ([Execution](#78-execution)) and response formatting ([Response formatting](#79-response-formatting)).
+2. When parsing, operation selection or validation reports an error, the service does not execute the document: no resolver and no interceptor runs. The response has status `400` and its body is a JSON object with an `errors` array and no `data` property.
+3. When parsing finds a syntax error, the response holds that error only. Parsing stops at the first syntax error.
+4. When operation selection fails, the response holds the selection error only. The errors that parsing collected without stopping, such as duplicate operation names, are not reported.
+5. When operation selection succeeds, validation evaluates every rule of [Document validation](#75-document-validation) and the response holds all the errors found, in the following order:
+    1. the errors that parsing collected without stopping, in document order;
+    2. fragment cycle errors;
+    3. unknown fragment errors, then unused fragment errors;
+    4. query depth errors;
+    5. query complexity errors;
+    6. subscription errors;
+    7. directive errors;
+    8. variable errors;
+    9. field, argument and fragment type condition errors;
+    10. introspection errors.
+6. Within one group of rule 5, the errors are in the order of a depth-first traversal of the document, except that the unused fragment errors of rule 5.3 follow the unknown fragment errors. The position of field conflict errors (see [Execution](#78-execution)) among these groups is _unspecified_.
+7. When the document is valid, the service executes the selected operation. The response has status `200`, even when it contains errors (see [Error response format](#91-error-response-format)).
+8. The query depth, query complexity, directive, variable, field and introspection rules apply to the selected operation only. The fragment cycle, unknown fragment and unused fragment rules apply to the whole document, including the operations that are not selected.
+
+#### 7.2.3. Interactions
+
+- When document caching is enabled, a document that parsed without any collected error is cached by its standardized text, and a cached document skips the parsing phase. The validation and execution phases always run.
+- The query depth, query complexity and introspection rules are configured through the service configuration, see [Validation limits](#18-validation-limits).
+
+#### 7.2.4. Example: Order of validation errors
+
+For a service that has an object type `Person`, a document with an unused fragment, an unused variable and an unknown field produces three errors in the order unused fragment, unused variable, unknown field (rules 5.3, 5.8 and 5.9). The example illustrates rule 5.
+
+```graphql
+query ($u: Int) { nope }
+fragment F on Person { name }
+```
+
+### 7.3. Document syntax
+
+#### 7.3.1. Description
+
+The parser accepts documents that consist of operation definitions and fragment definitions, as in the executable part of the GraphQL grammar.
+
+#### 7.3.2. Behaviour
+
+1. A document is a sequence of operation definitions and fragment definitions. Any other top-level token, such as a type system definition, is a syntax error.
+2. The following are ignored between tokens: spaces, tabs, line terminators, commas and comments. A comment starts at `#` and ends at the end of the line. A byte order mark is not ignored and is a syntax error.
+3. A name consists of ASCII letters, ASCII digits and `_`, and does not start with a digit. Any other character in a name position is a syntax error. Keywords are case-sensitive.
+4. An operation definition is `query`, `mutation` or `subscription`, an optional name, optional variable definitions, optional directives and a selection set. A selection set that starts a document, optionally preceded by variable definitions and directives, is an anonymous query.
+5. A variable definition is `$name: Type`, optionally followed by `= value`. A type is a name, a list type written `[Type]`, or either of these followed by `!`. A variable definition has no directives.
+6. A selection set is `{` followed by at least one selection and `}`. A selection is a field, a fragment spread (`...Name`) or an inline fragment (`... on Type { ... }`). An inline fragment MUST have a type condition. The `on` keyword is not a valid fragment name.
+7. A field is an optional alias followed by `:`, a name, optional arguments, optional directives and an optional selection set. An argument list is `(` followed by at least one argument and `)`.
+8. A value is a variable, an Int, a Float, a String, a Boolean, `null`, an enum value (a name), a list or an input object. A variable is not allowed in the default value of a variable definition or in an argument of a directive on a query or mutation operation.
+9. An Int literal is a signed 64-bit integer. A literal outside this range is reported as an error with status `400`. A Float literal has digits on both sides of the `.` or an exponent. A literal such as `.5`, `1.` or `+5` is a syntax error.
+10. A String is written between `"` on one line, or between `"""` over several lines. In a block string the common leading indentation is removed and the result is trimmed.
+11. The interpretation of backslash escape sequences in a String is _unspecified_.
+12. A name that appears twice as a field of one input object literal is a syntax error.
+13. The first syntax error ends parsing. Its `locations` holds the line and column of the offending token, counted from 1.
+14. Parsing records the following errors without stopping, each with the locations of the offending definitions:
+    1. a variable name defined twice in one operation;
+    2. an anonymous operation in a document that has another operation;
+    3. two operations with the same name;
+    4. two fragment definitions with the same name.
+
+#### 7.3.3. Errors
+
+| Condition                         | Error                            | Phase    |
+|-----------------------------------|----------------------------------|----------|
+| Rules 1 to 8, 12 violated         | syntax error, first only         | parsing  |
+| Int literal out of range (rule 9) | error with the literal's location | parsing |
+| Rule 14 conditions                | one error per condition          | parsing  |
+
+All of them are returned as specified in [Processing phases](#72-processing-phases). The message text is _implementation-defined_.
+
+#### 7.3.4. Example: Syntax error
+
+The document `{ hello ` is rejected with status `400` and one error whose location is the end of the document. It illustrates rules 6 and 13.
+
+### 7.4. Operations
+
+#### 7.4.1. Description
+
+A document can define several operations. The request selects the one that the service validates and executes.
+
+#### 7.4.2. Behaviour
+
+1. When the request has an operation name, the selected operation is the operation of the document with exactly that name. When there is none, operation selection fails.
+2. When the request has no operation name, the document MUST define exactly one operation, which is then selected. A document with no operation, or with more than one operation, fails operation selection.
+3. Whether an operation name can select an anonymous operation is _unspecified_.
+4. A failed selection is reported as an error with an empty `locations` array.
+5. The operation kind MUST be configured in the schema. The `Query` type always exists. The `Mutation` type exists when the service has remote methods, and the `Subscription` type exists when the service has subscribe resources. Otherwise validation reports an error at the operation.
+6. A subscription operation received over HTTP is not executed. The request is answered with an error response; its status and payload are _unspecified_. (The release answers `200` with `{"data":null}`, see finding B16.)
+
+#### 7.4.3. Errors
+
+| Condition                        | Error                                   |
+|----------------------------------|-----------------------------------------|
+| No operation with the given name | operation selection error (rule 1)      |
+| Zero or several operations without a name | operation selection error (rule 2) |
+| Operation kind not configured    | validation error at the operation (rule 5) |
+
+#### 7.4.4. Example: Selecting an operation
+
+For the document `query A { hello } query B { greet(name: "b") }`, the operation name `B` selects the second operation, the operation name `Z` fails (rule 1) and an absent operation name fails (rule 2).
+
+### 7.5. Document validation
+
+#### 7.5.1. Description
+
+Before execution, the service validates the selected operation, and the fragment definitions of the document, against the schema. Every violated rule is reported in one response.
+
+#### 7.5.2. Behaviour
+
+1. Validation evaluates all the rules in this list and reports every error found. The order of the errors is specified in [Processing phases](#72-processing-phases). The `locations` of an error is given with each rule.
+2. Operation kind: the operation kind is configured in the schema (see [Operations](#74-operations)). Location: the operation.
+3. Field existence: every field of a selection set is defined by the type of its parent. A selection set under a union type may select `__typename` only, outside of fragments. `__typename` is defined on every composite type; `__schema` and `__type` are defined on the `Query` type only. Location: the field.
+4. Selection sets: a field of an object, interface or union type has a selection set, and a field of a scalar or enum type has none. Location: the field.
+5. Arguments of a field: every argument is defined by the field. Every argument whose type is non-null and that has no default value is provided. Location: the argument for an unknown argument, the field for a missing argument.
+6. A field or a directive that provides the same argument name more than once is _unspecified_.
+7. Argument values: a literal value matches the type of the argument.
+    1. An `Int` literal is accepted for `Int`, `Float`, `Decimal` and `ID`. A `Float` literal is accepted for `Float` and `Decimal`. A `String` literal is accepted for `String` and `ID`. A `Boolean` literal is accepted for `Boolean`. An `Int` literal for a `Float` argument is converted to a float.
+    2. An enum argument takes a name that is a value of the enum. A String literal is not accepted for an enum.
+    3. An input object literal defines only fields of the input type, and defines every field whose type is non-null and that has no default value.
+    4. A list argument takes a list literal whose elements match the element type. A value that is not a list literal is not accepted for a list argument.
+    5. `null` is accepted only for a nullable type.
+    Location: the value.
+8. Fragment type conditions: the type of a type condition exists, and a fragment can be spread in its parent. A fragment can be spread when its type condition is the parent type, or when the parent type is an interface or union type that has the type condition as a possible type. Location: the type condition for an unknown type, the spread for a fragment that cannot be spread.
+9. The selections of a fragment whose type condition is a possible type of an interface or union parent type are validated by the rules of this list: _unspecified_.
+10. Fragment definitions: a fragment is not spread within itself directly or through other fragments; every spread refers to a defined fragment; every defined fragment is spread at least once from some operation of the document. Location: the spread for a cycle and for an unknown fragment, the fragment definition for an unused fragment. These rules apply to the whole document.
+11. Directives: every directive is defined by the schema, is used at a location that the directive permits, appears at most once at a location, has only arguments that the directive defines, and has every argument that the directive defines with a non-null type and no default value. Location: the directive, the argument for an unknown argument.
+12. Variables: see [Variables](#76-variables).
+13. Fields with the same response key in one selection set have the same field name and the same arguments, see [Execution](#78-execution).
+14. Query depth, query complexity and introspection: see [Validation limits](#18-validation-limits).
+15. A subscription operation selects exactly one top-level field, and that field is not `__schema`, `__type` or `__typename`. Location: the second top-level selection for the first condition, the introspection field for the second.
+
+#### 7.5.3. Errors
+
+Each violation is reported as an error object (see [Error response format](#91-error-response-format)) in a response with status `400` and without `data`. The message text is _implementation-defined_.
+
+#### 7.5.4. Interactions
+
+- A selection that a `@skip` or `@include` directive removes is validated as any other selection, see [`@skip` and `@include`](#81-skip-and-include).
+- The directive rule of rule 11 applies to the default directives `@skip`, `@include` and `@deprecated` only; a document cannot define directives.
+
+#### 7.5.5. Example: Unknown field and missing argument
+
+For the service with the resource `greet(string name)`, the document `{ nope greet }` fails with two errors, an unknown field `nope` at line 1 column 3 (rule 3) and a missing argument `name` of `greet` (rule 5), in document order.
+
+### 7.6. Variables
+
+#### 7.6.1. Description
+
+An operation defines variables that its fields and directives use as values. The request supplies the values of the variables as a JSON object.
+
+#### 7.6.2. Behaviour
+
+1. A variable is defined once per operation, as `$name: Type`, optionally with a default value, see rule 14 of [Document syntax](#73-document-syntax).
+2. The type of a variable definition exists in the schema. Whether it is required to be an input type is _unspecified_.
+3. A property of the `variables` object that no variable of the selected operation defines is ignored.
+4. A provided value is checked against the type of the variable:
+    1. `String`: a JSON string.
+    2. `Int`: a JSON integer. A JSON string, or a number with a fractional part, is rejected.
+    3. `Float` and `Decimal`: a JSON number. An integer is converted to the type.
+    4. `Boolean`: a JSON boolean.
+    5. `ID`: a JSON string or a JSON integer.
+    6. An enum type: a JSON string that is a value of the enum.
+    7. An input object type: a JSON object that has only fields of the type and has every non-null field without a default value. The fields are checked by the same rules.
+    8. A list type: a JSON array whose elements are checked against the element type. A value that is not an array is rejected.
+    9. A non-null type does not accept `null`.
+5. A variable that the request does not provide takes its default value when the definition has one, and the default value is checked against the type of the variable (an `Int` default is accepted for `Float`). A variable without a default value, and without a provided value, is an error when its type is non-null.
+6. A nullable variable that has neither a provided value nor a default value is `null` where it is used, and `null` is rejected where the argument type is non-null.
+7. A variable is used somewhere in the selected operation, including in its fragments and in the arguments of its directives. A variable that is defined and not used, and a variable that is used and not defined, are errors.
+8. The type of a variable is compatible with the position where it is used. In a position whose type is non-null, the variable has a non-null type, or has a nullable type and a default value (its own, or the argument's). A list type is used in a list position only, and the element types are compatible. Two named types are compatible only when they are the same type.
+9. A variable can be used in the arguments of fields and of directives on fields and fragments, as a value, as an element of a list and as the value of a field of an input object. A variable cannot be used in a default value.
+10. The errors of this section are reported with the location of the variable definition (unused variable, unknown type) or of the variable usage (the other errors).
+
+#### 7.6.3. Errors
+
+| Condition                                  | Error                                |
+|--------------------------------------------|--------------------------------------|
+| Variable defined twice                     | parsing error (rule 1)               |
+| Unknown type (rule 2)                      | validation error                     |
+| Value of the wrong type (rule 4)           | validation error                     |
+| Required variable not provided (rule 5)    | validation error                     |
+| Unused or undefined variable (rule 7)      | validation error                     |
+| Incompatible usage (rule 8)                | validation error                     |
+
+All of them have status `400`; see [Processing phases](#72-processing-phases).
+
+#### 7.6.4. Example: Variable defaults and nulls
+
+For `query ($n: String = "x") { greet(name: $n) }`, the request without `variables` executes `greet(name: "x")` (rule 5). The same operation with `{"n": null}` fails, because `greet` has a non-null parameter (rule 6). The operation `query ($n: String) { greet(name: $n) }` fails the usage check, because a nullable variable without a default value is used where `String!` is expected (rule 8).
+
+### 7.7. Fragments
+
+#### 7.7.1. Description
+
+A named fragment definition is a reusable selection set on a type, applied with a fragment spread. An inline fragment applies a selection set conditionally in place.
+
+#### 7.7.2. Behaviour
+
+1. A fragment spread applies the selections of the definition of the named fragment at the place of the spread.
+2. A fragment applies to a value when the type condition is the runtime type of the value, or when it is an interface that the runtime type implements. For other values the fragment contributes no field.
+3. Fragments can be nested. The rules for cycles, unknown fragments and unused fragments are in [Document validation](#75-document-validation).
+4. The name of a fragment is unique in the document; a second definition with the same name is an error, see [Document syntax](#73-document-syntax).
+5. Variables used in a fragment count as used for the operation that spreads the fragment.
+6. A fragment spread, and an inline fragment, can carry `@skip` and `@include`; a fragment definition cannot.
+7. Fragment fields are counted by the query depth and query complexity rules at every spread.
+
+#### 7.7.3. Errors
+
+Fragment errors are validation errors, see [Document validation](#75-document-validation).
+
+#### 7.7.4. Example: Fragments on an interface
+
+For an interface `Animal` and the object `Dog` that implements it, the selection `animal { n ... on Dog { bark } }` returns `bark` only when the runtime value is a `Dog` (rule 2).
+
+### 7.8. Execution
+
+#### 7.8.1. Description
+
+Execution resolves the fields of the selected operation, in the order and concurrency described below, and builds the `data` of the response.
+
+#### 7.8.2. Behaviour
+
+1. Before execution, selections that `@skip` or `@include` remove are dropped, see [`@skip` and `@include`](#81-skip-and-include).
+2. Fields of the same selection set that have the same response key (the alias, or else the field name) are merged. Two such fields are merged when they have the same field name and equal arguments: their selection sets are combined. Otherwise the document is invalid, because the fields conflict.
+3. A conflict of rule 2 is a validation error. Its `locations` hold the locations of all the conflicting fields.
+4. Fragments of a selection set that have the same type condition are merged in the same manner.
+5. The top-level fields of a mutation operation are executed one after another, in document order. An error of one field does not prevent the execution of the next ones.
+6. The top-level fields of a query operation are executed concurrently when the service object is isolated, and one after another in document order otherwise. The selected fields of an object value are executed in the same manner according to whether the object value is isolated. An object is isolated when it is declared `isolated` or the compiler infers it so.
+7. A field is resolved by calling the matching resource method (`get` accessor) or remote method of the service object, with the arguments of the field. `__typename`, `__schema` and `__type` are resolved by the library.
+8. The value of a field of a record type or of a service object type is an object that holds the selected fields, in the manner of rule 12. A selected field that a record value does not contain is `null`. The mapping of the other return types to the schema is specified in the type system section.
+9. The constraint checks of [Constraint validation](#184-constraint-validation) and the conversion of `ID` arguments run after argument coercion and before the method is called. When one of them fails, the method is not called, the field is `null` and an error is added to the response.
+10. When a method returns an `error`, the field is `null` and an error is added to the response, see [Service error handling](#92-service-error-handling). An error does not stop the other fields.
+11. When a method panics, the program terminates; the panic is not converted to a GraphQL error.
+12. The fields of a response object are in the order of the selection set. The order of the execution does not change it.
+
+#### 7.8.3. Errors
+
+| Condition                                  | Result                                                          |
+|--------------------------------------------|-----------------------------------------------------------------|
+| Conflicting fields (rule 3)                | validation error, status `400`                                  |
+| Method returns an `error` (rule 10)        | error in `errors`, status `200`                                 |
+| Constraint or `ID` conversion failure (rule 9) | error in `errors`, status `200`                             |
+| Method panics (rule 11)                    | the program terminates                                          |
+
+#### 7.8.4. Interactions
+
+- Interceptors, field caching, DataLoader and the context are specified in their own sections; they apply while a field is resolved.
+- `@skip` and `@include` are evaluated before execution (rule 1).
+
+#### 7.8.5. Example: Merging fields
+
+`{ person { name } person { age } }` returns one `person` object with `name` and `age` (rule 2). `{ hello(name: "a") hello(name: "b") }` is invalid, because the two `hello` fields have different arguments (rule 3).
+
+### 7.9. Response formatting
+
+#### 7.9.1. Description
+
+The service builds the JSON response from the executed fields and the errors that were collected.
+
+#### 7.9.2. Behaviour
+
+1. The response is a JSON object. A response of an executed operation has a `data` property, and has an `errors` property when at least one error occurred. A response of a document that was not executed has an `errors` property and no `data` property.
+2. `data` is a JSON object with one property per response key of the selection set, or `null` as specified in rule 4. When every selection of the operation was removed, `data` is `{}`.
+3. A field that returned an error, or `null`, is `null` in `data`.
+4. A field whose type is non-null (including non-null elements of a list) never appears as `null`. When such a field would be `null`, its parent object becomes `null` instead; this is repeated until a nullable position is reached. When the top-level object becomes `null`, `data` is `null`.
+5. The `errors` array of an executed operation is sorted in ascending order by the line of the last location of each error. An error without `locations` sorts first. The order of errors that have the same line is _unspecified_.
+6. The `errors` property is absent when there are no errors.
+7. The status of the response is `400` when the document was not executed and `200` otherwise.
+
+#### 7.9.3. Interactions
+
+- The error object is specified in [Error response format](#91-error-response-format).
+- The `data` of a field that carries an `error` and a nullable type is `null`, and the rest of `data` is kept (see the example of [Service error handling](#92-service-error-handling)).
+
+#### 7.9.4. Example: Null propagation
+
+For a service whose `Prof` object has the non-null field `age` that returns an error, the document `{ prof { name age } }` returns `age` as `null`, which makes `prof` and then `data` `null`, and one error with the path `["prof", "age"]` (rule 4).
+
+## 8. Directives
+
+### 8.1. `@skip` and `@include`
+
+#### 8.1.1. Description
+
+The directives `@skip` and `@include` remove a field, a fragment spread or an inline fragment from the execution of a document, depending on a Boolean condition.
+
+#### 8.1.2. Behaviour
+
+1. `@skip(if: Boolean!)` and `@include(if: Boolean!)` are defined for the locations `FIELD`, `FRAGMENT_SPREAD` and `INLINE_FRAGMENT`.
+2. The argument `if` is required. It is a Boolean literal, or a variable that is compatible with `Boolean!`, see [Variables](#76-variables).
+3. A selection is executed when no `@skip` on it has `if: true` and no `@include` on it has `if: false`. Neither directive has precedence over the other.
+4. A removed selection is not executed: no method is called, and it does not appear in `data`. When it is a fragment spread or an inline fragment, all its selections are removed.
+5. The directives are evaluated after validation and before execution, with the values of the variables. A removed selection is validated as any other selection, and it is counted by the query depth and query complexity rules.
+6. When all the selections of a selection set are removed, the object is `{}`, and `data` is `{}` when all the selections of the operation are removed.
+7. A directive is used at most once at a location.
+8. `@skip` and `@include` on an operation or on a fragment definition are errors.
+
+#### 8.1.3. Errors
+
+| Condition                                   | Error                       |
+|---------------------------------------------|-----------------------------|
+| `if` missing or unknown argument name       | validation error (rule 2)   |
+| `if` not Boolean                            | validation error (rule 2)   |
+| Directive used twice at a location (rule 7) | validation error            |
+| Directive at an invalid location (rule 8)   | validation error            |
+
+All of them have status `400`.
+
+#### 8.1.4. Example: Conditional fields
+
+For `query ($s: Boolean!) { hello @skip(if: $s) a1 }` with `{"s": true}`, `data` is `{"a1": "a1"}`. With `{"s": false}`, `data` holds both fields. `{ hello @skip(if: false) @include(if: false) a1 }` omits `hello`, because the `@include` condition is false (rule 3).
+
+### 8.2. `@deprecated`
+
+#### 8.2.1. Description
+
+The `@deprecated` directive marks the fields and the enum values that are annotated as deprecated in the schema. It is visible through introspection and it does not change execution.
+
+#### 8.2.2. Behaviour
+
+1. The schema defines the directive `@deprecated(reason: String)` for the locations `FIELD_DEFINITION` and `ENUM_VALUE`.
+2. A resource method, a remote method, a record field of an object type or an enum member that has the Ballerina `@deprecated` annotation is deprecated in the schema; other fields and enum values are not.
+3. The reason of a deprecated item is the text that follows the `# # Deprecated` line of its documentation comment, and is `null` when there is none.
+4. Introspection reports `isDeprecated` and `deprecationReason` for a field and an enum value. The `fields` and `enumValues` results omit the deprecated items, unless the argument `includeDeprecated` is `true`. The value of `includeDeprecated` is a Boolean literal or a variable. Its value `null` is _unspecified_.
+5. A deprecated field can still be queried and returns its value.
+6. The annotation on a field of an input object type is not reflected in the schema.
+7. The directive cannot be used in a document: it is reported as a validation error at the directive.
+
+#### 8.2.3. Compile-time validation
+
+The diagnostic `GRAPHQL_201` for a deprecated field of an input record is specified in [6.5.3. Compile-time validation](#653-compile-time-validation).
+
+#### 8.2.4. Errors
+
+Using the directive in a document at a location that it does not permit is a validation error (rule 7), with status `400`.
+
+#### 8.2.5. Example: Deprecated field
 
 ```ballerina
 service on new graphql:Listener(9090) {
-    resource function get greeting(string name) returns string|error {
-        if name == "" {
-            return error("Invalid name provided");
-        }
-        return string`Hello ${name}`;
-    }
+    # Greets.
+    # # Deprecated
+    # Use greet.
+    @deprecated
+    resource function get hello() returns string => "hello";
 }
 ```
 
-The above example shows how to return an error from a Ballerina GraphQL resource method.
+The introspection of `Query` with `fields(includeDeprecated: true)` reports `hello` with `isDeprecated: true` and `deprecationReason: "Use greet."`, while `fields` without the argument omits it (rules 2 to 4).
 
-The following document can be used to query the above GraphQL service.
+## 9. Errors
 
-```graphql
-{
-    greeting(name: "")
-}
-```
+### 9.1. Error response format
 
-The result of the above document is the following.
+#### 9.1.1. Description
+
+Errors are reported in the `errors` array of the response, as objects with a message and optional location, path and extensions.
+
+#### 9.1.2. Configuration
+
+The error object is the record `graphql:ErrorDetail`. The location is the record `graphql:Location`.
+
+| Field        | Type                 | Default  | Meaning                                                                                                   |
+|--------------|----------------------|----------|-----------------------------------------------------------------------------------------------------------|
+| `message`    | `string`             | Required | The description of the error.                                                                             |
+| `locations`  | `Location[]`         | absent   | The places of the document that the error relates to. An empty array means no place is available.        |
+| `path`       | `(int\|string)[]`    | absent   | The response path of the field that the error relates to. Present for the errors of executed fields.      |
+| `extensions` | `map<anydata>`       | absent   | Additional information about the error.                                                                   |
+
+| `Location` field | Type  | Default  | Meaning                                  |
+|------------------|-------|----------|------------------------------------------|
+| `line`           | `int` | Required | The line of the document, counted from 1.   |
+| `column`         | `int` | Required | The column of the line, counted from 1.     |
+
+#### 9.1.3. Behaviour
+
+1. Every error in the response is an object with `message`. The other fields are present only when they have a value.
+2. The `locations` of an error from an executed field has one entry, the location of the field. The `locations` of a validation error follows [Document validation](#75-document-validation).
+3. The `path` of an error from an executed field lists the response keys (aliases, or names when there is no alias) of the field and of its ancestors from the root, and the index of an element for an error in a list.
+4. The `extensions` of an error is present only when the error carries extensions, see [Service error handling](#92-service-error-handling).
+5. The status of the response is `200` when the document was executed, including when `errors` is non-empty, and `400` otherwise. The errors that are reported at execution are those of fields (methods that return an error, constraint and `ID` conversion failures) and those added with `__addError`.
+6. When the context initializer function returns an error, the response is `{"errors": [error]}` with the message of the error and its `extensions` when its detail is a `graphql:ErrorDetail`. The status is `400` for a `graphql:AuthnError` or a `graphql:AuthzError` and `500` for any other error.
+7. The ordering of errors is specified in [Response formatting](#79-response-formatting) and [Processing phases](#72-processing-phases).
+
+#### 9.1.4. Errors
+
+The sources of the errors are listed with their statuses in the section of each phase. The messages are _implementation-defined_, with the exception of the messages of errors that a method returns, which are the messages of the returned errors.
+
+#### 9.1.5. Interactions
+
+- The same record describes the errors that the client receives, see the client section.
+
+#### 9.1.6. Example: Error with location and path
+
+For `{ greeting(name: "") }` and a method that returns `error("Invalid name provided")`, the response is `200` with the body below. It illustrates rules 1 to 3 and 5.
 
 ```json
 {
     "errors": [
         {
             "message": "Invalid name provided",
-            "locations": [
-                {
-                    "line": 2,
-                    "column": 4
-                }
-            ],
-            "path": [
-                "greeting"
-            ]
+            "locations": [{"line": 1, "column": 3}],
+            "path": ["greeting"]
         }
     ],
     "data": null
 }
 ```
 
-#### 6.2.2 Returning Errors and Nil Values
+### 9.2. Service error handling
 
-If a `resource` or `remote` method representing a field of a GraphQL object returns an `error`, the corresponding field value under the `data` field will be `null` in the response, in addition to adding an entry in the `errors` field. In this case, if the [field type is `NON_NULL`](#321-non_null-type), the `null` value will be propagated to the upper levels until the `null` value is allowed. This might cause the whole `data` field to become `null`.
+#### 9.2.1. Description
 
-To avoid this, a method can optionally include `nil` type (denoted by `()` in Ballerina). When the method return type includes `nil`, the response is allowed to add `null` as the field value, thus it stops propagating the `null` value to upper levels.
+A resource method or a remote method reports an error to the client by returning an `error`. The error is converted to an error object of the response.
 
->**Note:** Making a field nullable should be a conscious decision made by the developer. This usually comes to the point on what is considered an error. In some use cases, partial data is considered valid. For example, when retrieving profile, the receiving the `name` field and not receiving the `age` field can be considered valid based on the use case. Similarly, receiving the `age` field, but not receiving the `name` field can be considered an `error`. In that case, the `age` field can be nullable, while the `name` field can be `NON_NULL` type.
+#### 9.2.2. Behaviour
 
-###### Example: Returning Errors with Nil Values
+1. When a method returns an `error`, the field is `null`, and an error object is added to the response with the message of the error, the location of the field and the path of the field.
+2. The execution of the other fields continues, see [Execution](#78-execution). When the type of the field is non-null, which is the case when the return type of the method has no `()` member, `null` propagates as specified in [Response formatting](#79-response-formatting).
+3. An element of a list that is an `error` gives `null` for the element and one error object with the index of the element in its path. When the element type is non-null, the whole list field becomes `null`.
+4. When the detail of the returned error is a `graphql:ErrorDetail` (a record that has a `message` string, and optionally `extensions`), the `extensions` of the detail are added to the error object. The `message`, `locations` and `path` of the detail are not used. The detail of any other error is not used, even when it has an `extensions` field.
+5. The type `graphql:ServiceError` is an error type whose detail is a `graphql:ErrorDetail`.
+6. An error that is added without `extensions` is logged at the `ERROR` level, with its stack trace. An error that is added with `extensions` is logged at the `DEBUG` level without a stack trace.
+7. A panic in a method is not an error of the response, see [Execution](#78-execution).
+8. The same conversion applies to an error that an interceptor returns.
 
-```ballerina
-service on new graphql:Listener(9090) {
-
-    resource function get profile(int id) returns Profile {
-        return new ("Walter White", 50);
-    }
-}
-
-service class Profile {
-    resource function get name() returns string|error {
-        // Implementation
-    }
-
-    resource function get age() returns int|error? {
-        // Implementation
-    }
-}
-```
-
-In the above example shows how the `name` field of the `Profile` object can return an `error`. But the return type does not include the `nil` type. Therefore, if this field returns an `error`, first, the `name` field will become `null`. Since the `name` field is `NON_NULL`, the value is propagated to the upper level, making the `profile` field `null` in the `data` field of the response. But the `profile` field is also wrapped with the `NON_NULL` type as the `profile` resource method does not include `nil` as the return type. Hence, the `null` value will be propagated further, making the whole `data` field `null`.
-
-Similarly, the `age` field of the `Profile` object can return an `error` too. But it has `nil` as one of the possible return types (denoted by `?`: a syntactic sugar for `|()`). In this case, if an `error` is returned from the method, the `age` field of the `Profile` object will become `null`. Since it does allow `null` values (i.e. the type is not wrapped by `NON_NULL` type), the `null` value will not be propagated further. In such cases, the response can contain the `error` as well as the part of the `data` field.
-
-###### Example: Sample Response for Error Returned from a NON_NULL field
-
-```json
-{
-    "errors": [
-        {
-            "message":"Error occurred while retrieving name",
-            "locations": [
-                {
-                    "line": 1,
-                    "column": 20
-                }
-            ],
-            "path": ["profile", "name"]
-        }
-    ],
-    "data":null
-}
-```
-
-###### Example: Sample Response for Error Returned from a Nullable field
-
-```json
-{
-    "errors": [
-        {
-            "message":"Error occurred while retrieving age",
-            "locations": [
-                {
-                    "line":1,
-                    "column":25
-                }
-            ],
-            "path": ["profile", "age"]
-        }
-    ],
-    "data": {
-        "profile": {
-            "name":"Walter White",
-            "age":null
-        }
-    }
-}
-```
-
-#### 6.2.3 Returning Errors with Extensions
-
-An error whose detail is a [`graphql:ErrorDetail`](#61-error-detail-record) is sent to the client with the `extensions` of its detail. The message of the error in the response is the error's message. This applies to errors returned from `resource` and `remote` methods, [interceptors](#103-interceptors), and, for HTTP requests, the [context initializer function](#713-context-initializer-function). For a WebSocket upgrade, an error returned from the context initializer function is sent with its message and status code only, without extensions. The `locations` and `path` of an error returned from a `resource` or `remote` method or an interceptor are those of the field; an error returned from the context initializer function has none. The `message`, `locations` and `path` in the detail are not used. Any other error is sent as before, even when its detail has an `extensions` field.
-
-The `graphql:ServiceError` type is provided for this purpose. Its detail is a `graphql:ErrorDetail`, so the same string can be passed as the error's message and as the `message` of the detail.
-
-```ballerina
-public type ServiceError distinct (Error & error<ErrorDetail>);
-```
-
-Other error types work the same way when their detail is a `graphql:ErrorDetail`. For example, a `graphql:AuthnError` returned from the context initializer function with `message` and `extensions` in its detail is answered with `400` and those extensions.
-
-An error with extensions that is reported for a field is considered handled by the service. Therefore, it is logged at the `DEBUG` level without the stacktrace, instead of the `ERROR` level.
-
-###### Example: Returning Errors with Extensions
-
-```ballerina
-service on new graphql:Listener(9090) {
-    resource function get book(int id) returns Book|graphql:ServiceError {
-        Book? book = books[id];
-        if book is () {
-            string message = "Book not found";
-            return error graphql:ServiceError(message, message = message, extensions = {code: "NOT_FOUND"});
-        }
-        return book;
-    }
-}
-```
-
-The result of the document `{ book(id: 7) { title } }` is the following.
-
-```json
-{
-    "errors": [
-        {
-            "message": "Book not found",
-            "locations": [
-                {
-                    "line": 1,
-                    "column": 3
-                }
-            ],
-            "path": [
-                "book"
-            ],
-            "extensions": {
-                "code": "NOT_FOUND"
-            }
-        }
-    ],
-    "data": null
-}
-```
-
-#### 6.2.4 The `graphql:__addError` Function
-
-The `graphql:__addError` function can be used to add a custom error to the response. This function accepts two parameters.
-
-1. [`graphql:Context`](#101-context-object) - The context of the GraphQL request.
-2. [`graphql:ErrorDetail`](#61-error-detail-record) - The details of the error.
-
->**Note:** Using the `graphql:__addError` function is not recommended until it is absolutely necessary. It is recommended to return an error from the `resource`/`remote` method instead.
-
-###### Example: Using the `graphql:__addError` Function
-
-```ballerina
-service on new graphql:Listener(9090) {
-    resource function get greeting(graphql:Context context, graphql:Field 'field, string name) returns string? {
-        if name == "" {
-            graphql:ErrorDetail errorDetail = {
-                message: "Invalid name provided",
-                locations: ['field.getLocation()],
-                path: 'field.getPath(),
-                extensions: {
-                    code: "INVALID_NAME"
-                }
-            };
-            graphql:__addError(context, errorDetail);
-            return;
-        }
-        return string `Hello, ${name}!`;
-    }
-}
-```
-
-### 6.3 Client Error Handling
-
-The responses returned from the GraphQL client methods can include errors. This section describes how to handle those errors on the Ballerina client side. All the errors that occurred during a GraphQL client operation are categorized as `graphql:ClientError` error type. All the other errors are subtypes of this error type.
-
-###### Example: Handle Client Error
-
-```ballerina
-graphql:Client graphqlClient = check new ("localhost:9090/graphql");
-string document = "{ profile { name } }";
-ProfileResponse|graphql:ClientError response = graphqlClient->execute(document);
-
-if response is graphql:ClientError {
-    // Handle error
-}
-```
-
-The above example shows how to capture the `graphql:ClientError`. This way all the errors that are returned are treated the same.
-
-#### 6.3.1 Request Error
-
-There can be errors that occur during sending and validating a GraphQL request. These errors are categorized under the `graphql:RequestError` error type, which is a subtype of the `graphql:ClientError`.
-
-###### Example: Handle Request Error
-
-```ballerina
-graphql:Client graphqlClient = check new ("localhost:9090/graphql");
-string document = "{ profile { name } }";
-ProfileResponse|graphql:ClientError response = graphqlClient->execute(document);
-
-if response is graphql:RequestError {
-    // Handle error
-}
-```
-
-The above example shows how the `graphql:RequestError`s are handled separately.
-
-##### 6.3.1.1 HTTP Error
-
-When a network error has occurred while sending a request to the GraphQL API, those errors are captured by `graphql:HttpError` error type. These errors can be related to any HTTP-level error including invalid URLs, network-level failures, timeouts, etc. When the HTTP response has a body, it can be accessed by the `body` field of the details of the error.
-
-###### Example: Handle HTTP Error
-
-```ballerina
-graphql:Client graphqlClient = check new ("localhost:9090/graphql");
-string document = "{ profile { name } }";
-ProfileResponse|graphql:ClientError response = graphqlClient->execute(document);
-
-if response is graphql:HttpError {
-    // Get response body
-    anydata body = response.detail().body;
-    // Handle error
-}
-```
-
-The above example shows how the `graphql:HttpError`s are handled separately.
-
-##### 6.3.1.2 Invalid Document Error
-
-When the document sent to the GraphQL API is invalid, a validation error will be returned. These errors are captured by `graphql:InvalidDocumentError` error type. The `ErrorDetail` records are added to the `errors` field of the error detail so the details of the error can be retrieved.
-
-###### Example: Handle Invalid Document Error
-
-```ballerina
-graphql:Client graphqlClient = check new ("localhost:9090/graphql");
-string document = "{ profile { name } }";
-ProfileResponse|graphql:ClientError response = graphqlClient->execute(document);
-
-if response is graphql:InvalidDocumentError {
-    // Get error details
-    graphql:ErrorDetail[]? errors = response.detail().errors;
-    // Handle error
-}
-```
-
-The above example shows how the `graphql:InvalidDocumentError`s are handled separately.
-
-##### 6.3.2 Payload Binding Error
-
-As described in the section [Client Data Binding](#253-client-data-binding), the response can be data-bound. When the data binding fails, a `graphql:PayloadBindingError` will be returned. This error can occur due to a mismatch between the shape of the expected type and the actual response from the GraphQL API. The `ErrorDetail` records are added to the `errors` field of the error detail so the details of the error can be retrieved. When the binding fails because the GraphQL response carried `errors` (for example, when binding a partial response to a type that does not include an `errors` field), the partial `data` and the `extensions` from the response are also preserved in the error detail, so the caller can still recover them without re-issuing the request.
-
-###### Example: Handle Payload Binding Error
-
-```ballerina
-graphql:Client graphqlClient = check new ("localhost:9090/graphql");
-string document = "{ profile { name } }";
-ProfileResponse|graphql:ClientError response = graphqlClient->query(document);
-
-if response is graphql:PayloadBindingError {
-    // Get the error details
-    graphql:ErrorDetail[]? errors = response.detail().errors;
-    // Recover the partial data returned alongside the errors, if any
-    json? data = response.detail().data;
-    // Handle the error
-}
-```
-
-The above example shows how the `graphql:PayloadBindingError`s are handled separately.
-
-##### 6.3.3 Subscription Error
-
-The errors occurring while establishing or executing a GraphQL subscription (handshake failures, protocol violations, connection drops, and server-sent `error` messages) are captured by the `graphql:SubscriptionError` error type. When the server responds to a subscription with an `error` message (e.g., document validation failures), the GraphQL errors from the payload are made available via the `errors` field of the error detail.
-
-###### Example: Handle Subscription Error
-
-```ballerina
-graphql:Client graphqlClient = check new ("localhost:9090/graphql");
-string document = "subscription { messages }";
-stream<MessagesResponse, graphql:ClientError?>|graphql:ClientError result = graphqlClient->subscribe(document);
-
-if result is graphql:SubscriptionError {
-    // Get error details
-    graphql:ErrorDetail[]? errors = result.detail().errors;
-    // Handle error
-}
-```
-
-The above example shows how the `graphql:SubscriptionError`s are handled separately. The same error type can be returned as the termination value of a subscription stream.
-
-###### Example: GraphQL Client Error Handling
-
-The following example demonstrates `graphql:Client` error handling and shows how to obtain GraphQL-specific errors returned by the graphql server.
-
-```ballerina
-type ProfileResponse record {|
-    *graphql:GenericResponseWithErrors;
-    record {|Profile profile;|} data;
-|};
-
-type Profile record {|
-    string name;
-    int age;
-|};
-
-public function main() returns error? {
-    do {
-        graphql:Client graphqlClient = check new ("localhost:9090/graphql");
-        string document = "{ profile { name } }";
-        ProfileResponse response = check graphqlClient->execute(document);
-        io:println(response);
-    } on fail graphql:ClientError err {
-        handleErrors(err);
-    }
-}
-
-function handleErrors(graphql:ClientError clientError) {
-    if clientError is graphql:PayloadBindingError {
-        // Get error details
-        graphql:ErrorDetail[]? errors = clientError.detail().errors;
-        // Handle Payload Binding Error
-    } else if clientError is graphql:InvalidDocumentError {
-        // Get error details
-        graphql:ErrorDetail[]? errors = clientError.detail().errors;
-        // Handle error
-    } else if clientError is graphql:HttpError {
-        // Get response body
-        anydata body = response.detail().body;
-        // Handle error
-    }
-}
-```
-
-## 7. Annotations
-
-### 7.1 Service Configuration
-
-The configurations stated in the `graphql:ServiceConfig`, are used to change the behavior of a particular GraphQL service. These configurations are applied to the service.
-
-This annotation consists of the following fields.
-
-#### 7.1.1 Max Query Depth
-
-The `maxQueryDepth` field is used to provide a limit on the depth of an incoming request.
-
-###### Example: Setting Max Query Depth
-
-```ballerina
-@graphql:ServiceConfig {
-    maxQueryDepth: 3
-}
-service on new graphql:Listener(9090) {
-
-}
-```
-
-#### 7.1.2 Auth Configurations
-
-The `auth` field is used to provide configurations related to authentication and authorization for the GraphQL API. The [Security](#8-security) section will explain this configuration in detail.
-
-#### 7.1.3 Context Initializer Function
-
-The `contextInit` field is used to provide a method to initialize the [`graphql:Context` object](#101-context-object). It is called per each request to create a `graphql:Context` object.
-
-The context initializer function can return an error if the validation is failed. In such cases, the request will not proceed, and an error will be returned immediately. The response status code is `400` for a `graphql:AuthnError` or a `graphql:AuthzError`, and `500` otherwise. For HTTP requests, if the detail of the error is a `graphql:ErrorDetail`, its extensions are added to the error in the response as described in the [Returning Errors with Extensions](#623-returning-errors-with-extensions) section. For a WebSocket upgrade, the error carries only the message and the status code.
-
-Following is the function template for the `contextInit` function.
-
-```ballerina
-isolated function (http:RequestContext requestContext, http:Request request) returns graphql:Context|error {}
-```
-
-When `contextInit` is not provided, a default function will be set as the value of the field. The default function definition is below.
-
-```ballerina
-isolated function initDefaultContext(http:RequestContext requestContext, http:Request request) returns Context|error {
-    return new;
-}
-```
-
-The `contextInit` function can be provided inline, or as a function pointer.
-
-###### Example: Provide Context Initializer Function Inline
-
-```ballerina
-@graphql:ServiceConfig {
-    contextInit: isolated function(http:RequestContext requestContext, http:Request request) returns graphql:Context|error {
-        // ...
-    }
-}
-```
-
-###### Example: Provide Context Initializer Function as a Function Pointer
-
-```ballerina
-isolated function initContext(http:RequestContext requestContext, http:Request request) returns graphql:Context|error {
-    // ...
-}
-
-@graphql:ServiceConfig {
-    contextInit: initContext
-}
-service on new graphql:Listener(9090) {
-    // ...
-}
-```
-
->**Note:** The init function has `http:RequestContext` and `http:Request` objects as inputs. These objects are passed into the function when a request is received. The HTTP headers and the request context can be used to perform additional validations to a request before proceeding to the GraphQL validations. This can be useful to validate the HTTP request before performing the GraphQL operations. The [Imperative Approach in Security](#812-imperative-approach) section will discuss this in detail.
-
-#### 7.1.4 CORS Configurations
-
-The `cors` field is used to configure CORS configurations for the GraphQL service.
-
-###### Example: CORS Configurations
-
-```ballerina
-@graphql:ServiceConfig {
-    cors: {
-        allowOrigins: ["http://www.wso2.com", "http://www.ballerina.io"],
-        allowCredentials: false,
-        allowHeaders: ["CORELATION_ID"],
-        exposeHeaders: ["X-CUSTOM-HEADER"],
-        maxAge: 84900
-    }
-}
-service on new graphql:Listener(9090) {
-    // ...
-}
-```
-
-#### 7.1.5 GraphiQL Configurations
-
-The `graphiql` field is used to provide the GraphiQL client configuration to enable the GraphiQL client for a given GraphQL service.
-
-###### Example: GraphiQL Configurations
-
-```ballerina
-@graphql:ServiceConfig {
-    graphiql: {
-        enabled: true,
-        path: "/ballerina/graphiql",
-        printUrl: false
-    }
-}
-service on new graphql:Listener(9090) {
-    // ...
-}
-```
-
-##### 7.1.5.1 The `enabled` Field
-
-The field `enabled` accepts a `boolean` that denotes whether the client is enabled or not. By default, it has been set to `false`.
-
-##### 7.1.5.2 The `path` Field
-
-The field `path` accepts a valid `string` for the GraphiQL service. If the path is not given in the configuration, `/graphiql` is set as the default path.
-
-##### 7.1.5.3 The `printUrl` Field
-
-The field `printUrl` accepts a boolean that denotes whether the GraphiQL url is printed to stdout or not. By default, it has been set to `true`.
-
-#### 7.1.6 Service Interceptors
-
-The `interceptors` field is used to provide the service interceptors.
-
-###### Example: Single Service Interceptor
-
-```ballerina
-@graphql:ServiceConfig {
-    interceptors: new Interceptor1()
-}
-service on new graphql:Listener(9090) {
-    // ...
-}
-```
-
-###### Example: Array of Service Interceptors
-
-```ballerina
-@graphql:ServiceConfig {
-    interceptors: [new Interceptor1(), new Interceptor2()]
-}
-service on new graphql:Listener(9090) {
-    // ...
-}
-```
-
-#### 7.1.7 Introspection Configurations
-
-The `introspection` field is used to enable or disable the GraphQL introspection query support. If the introspection query support is disabled, the GraphQL service won't allow the execution of the `__schema` and the `__type` introspection queries. However, the `__typename` introspection will work even if the introspection query support is disabled. By default, introspection is enabled for Ballerina GraphQL services.
-
-###### Example: Disable Introspection Query Support
-
-```ballerina
-@graphql:ServiceConfig {
-    introspection: false
-}
-service on new graphql:Listener(9090) {
-    // ...
-}
-```
-
->**Note:** It is recommended to disable introspection in production environments until it is required.
-
-#### 7.1.8 Constraint Configurations
-
-The `validation` field is used to enable or disable the validation of constraints defined on GraphQL input types.
-
-###### Example: Disable Constraint Validation Support
-
-```ballerina
-@graphql:ServiceConfig {
-    validation: false
-}
-service on new graphql:Listener(9090) {
-    // ...
-}
-```
-
-#### 7.1.9 Operation-level Cache Configurations
-
-The `cacheConfig` field is used to provide the operation-level cache configuration to enable the [GraphQL caching](#10711-operation-level-caching) for `query` operations.
-
-###### Example: Enable Operation-level Cache with Default Values
-
-```ballerina
-@graphql:ServiceConfig {
-    cacheConfig: {}
-}
-service on new graphql:Listener(9090) {
-    // ...
-}
-```
-
-###### Example: Operation-level Cache Configurations
-
-```ballerina
-@graphql:ServiceConfig {
-    cacheConfig: {
-        enabled: true
-        maxAge: 100,
-        maxSize: 150
-    }
-}
-service on new graphql:Listener(9090) {
-    // ...
-}
-```
-
-##### 7.1.9.1 The `enabled` Field
-
-The field `enabled` accepts a `boolean` that denotes whether the server-side operation cache is enabled or not. By default, it has been set to `true`.
-
-##### 7.1.9.2 The `maxAge` Field
-
-The field `maxAge` accepts a valid `decimal` value which is considered as the TTL(Time To Live) in seconds. The default maxAge is `60` seconds.
-
-##### 7.1.9.3 The `maxSize` Field
-
-The field `maxSize` accepts an int that denotes the maximum number of cache entries in the cache table. By default, it has been set to `120`.
-
-#### 7.1.10 Query Complexity Configurations
-
-The `queryComplexityConfig` field is used to provide the configurations for [Query Complexity Validation](#1091-query-complexity-validation) in Ballerina GraphQL services.
-
-###### Example: Enable Query Complexity with Default Values
-
-```ballerina
-@graphql:ServiceConfig {
-    queryComplexityConfig: {}
-}
-service on new graphql:Listener(9090) {
-    // ...
-}
-```
-
-###### Example: Query Complexity Configurations
-
-```ballerina
-@graphql:ServiceConfig {
-    queryComplexityConfig: {
-        maxComplexity: 100,
-        defaultFieldComplexity: 1,
-        warnOnly: true
-    }
-}
-service on new graphql:Listener(9090) {
-    // ...
-}
-```
-
-##### 7.1.10.1 The `maxComplexity` Field
-
-The `maxComplexity` field is used to provide the maximum allowed complexity of a query. The default value is `100`.
-
-##### 7.1.10.2 The `defaultFieldComplexity` Field
-
-The `defaultFieldComplexity` field is used to provide the default complexity of a field. The default value is `1`.
-
-##### 7.1.10.3 The `warnOnly` Field
-
-The `warnOnly` field is used to provide a boolean value to denote whether to warn only when the query complexity exceeds the `maxComplexity` or to fail the request. By default, it has been set to `false`.
-
-#### 7.1.11 Document Cache Configurations
-
-The `documentCacheConfig` field is used to provide the document cache configuration to enable the [GraphQL document caching](#1072-document-caching). By default, document caching is disabled for Ballerina GraphQL services.
-
-###### Example: Enable Document Cache with Default Values
-
-```ballerina
-@graphql:ServiceConfig {
-    documentCacheConfig: {}
-}
-service on new graphql:Listener(9090) {
-    // ...
-}
-```
-
-###### Example: Document Cache Configurations
-
-```ballerina
-@graphql:ServiceConfig {
-    documentCacheConfig: {
-        enabled: true
-        maxSize: 50
-    }
-}
-service on new graphql:Listener(9090) {
-    // ...
-}
-```
-
-##### 7.1.11.1 The `enabled` Field
-
-The field `enabled` accepts a `boolean` that denotes whether the document cache is enabled or not. By default, it has been set to `true`.
-
-> **Note:** Even if this value is set to `true` by default, document caching is not enabled if the `documentCacheConfig` field is specified in the `ServiceConfig` annotation.
-
-##### 7.1.11.2 The `maxSize` Field
-
-The field `maxSize` accepts an int that denotes the maximum number of cache entries in the document cache table. By default, it has been set to `100`.
-
-### 7.2 Resource Configuration
-
-The configurations stated in the `graphql:ResourceConfig`, are used to change the behavior of a particular GraphQL resolver. These configurations are applied to the resolver functions.
-
-This annotation consists of the following fields.
-
-#### 7.2.1 Field Interceptors
-
-The `interceptors` field is used to provide the field interceptors.
-
-###### Example: Single Field Interceptor
-
-```ballerina
-service on new graphql:Listener(9090) {
-
-    @graphql:ResourceConfig {
-        interceptors: new Interceptor1()
-    }
-    resource function get name(int id) returns string {
-        // ...
-   }
-}
-```
-
-###### Example: Array of Field Interceptors
-
-```ballerina
-service on new graphql:Listener(9090) {
-
-    @graphql:ResourceConfig {
-        interceptors: [new Interceptor1(), new Interceptor2()]
-    }
-    resource function get name(int id) returns string {
-        // ...
-   }
-}
-```
-
-#### 7.2.2 Prefetch Method Name Configurations
-
-The `prefetchMethodName` field is used to override the default prefetch method name. To know more about the prefetch method, refer to the [Define the Corresponding `prefetch` Method](#10633-define-the-corresponding-prefetch-method) section.
-
-###### Example: Override Prefetch Method Name
-
-```ballerina
-service on new graphql:Listener(9090) {
-
-    function loadBooks(graphql:Context ctx) {
-        // ...
-    }
-
-    @graphql:ResourceConfig {
-        prefetchMethodName: "loadBooks"
-    }
-    resource function get books(graphql:Context ctx) returns Book[] {
-        // ...
-   }
-}
-```
-
-#### 7.2.3 Field-level Cache Configurations
-
-The `cacheConfig` field is used to provide the [field-level cache](#10712-field-level-caching) configs. The fields are as same as the operation cache configs.
-
-> **Note:** Cached fields must not return caller-dependent data. See [Server-side Caching](#1071-server-side-caching).
-
-###### Example: Field-level Cache Configs
-
-```ballerina
-service on new graphql:Listener(9090) {
-
-    @graphql:ResourceConfig {
-        cacheConfig: {
-            enabled: true,
-            maxAge: 90,
-            maxSize: 80
-        }
-    }
-    resource function get name(int id) returns string {
-        // ...
-   }
-}
-```
-
-#### 7.2.4 Query Complexity Configurations
-
-The `complexity` field is used to provide the query complexity value for a given field in [Query Complexity Validation](#1091-query-complexity-validation).
-
-###### Example: Query Complexity Configuration
-
-```ballerina
-service on new graphql:Listener(9090) {
-
-    @graphql:ResourceConfig {
-        complexity: 10
-    }
-    resource function get name(int id) returns string {
-        // ...
-   }
-}
-```
-
-### 7.3 Interceptor Configuration
-
-The configurations stated in the `graphql:InterceptorConfig`, are used to change the behavior of a particular GraphQL interceptor.
-
-#### 7.3.1 Scope Configuration
-
-The field `global` is used to configure the scope of the interceptor. If the `global` field is set as `true`, the interceptor will be applied to each field and subfield of the service. If the flag is set as `false`, the interceptor will be applied to the top-level fields of the Query, Mutation, and Subscription types, but not to the subfields of them. By default, the `global` flag is set as `true`.
-
->**Note:** The scope configuration is applied only to the GraphQL [service interceptors](#10331-service-interceptors).
-
-###### Example: Scope Configuration
-
-```ballerina
-@graphql:InterceptorConfig {
-    global:false
-}
-readonly service class LogInterceptor {
-   *graphql:Interceptor;
-
-    isolated remote function execute(graphql:Context context, graphql:Field 'field) returns anydata|error {
-        // ...
-    }
-}
-```
-
-### 7.4 ID Annotation
-
-The `graphql:ID` annotation is used to define the [GraphQL `ID` scalar type](#415-id). This annotation can be used to annotate a field of a GraphQL object type or a GraphQL input type.
-
-## 8. Security
-
-### 8.1 Service Authentication and Authorization
-
-There are two ways to enable authentication and authorization in the Ballerina GraphQL service.
-
-1. Declarative approach
-2. Imperative approach
-
-#### 8.1.1 Declarative Approach
-
-This is also known as the configuration-driven approach, which is used for simple use cases, where users have to provide a set of configurations and do not need to be worried more about how authentication and authorization work. The user does not have full control over the configuration-driven approach.
-
-The service configurations are used to define the authentication and authorization configurations. Users can configure the configurations needed for different authentication schemes and configurations needed for authorizations of each authentication scheme. The configurations can be provided at the service level. The auth handler creation and request authentication/authorization are handled internally without user intervention. The requests that succeeded in authentication and/or authorization phases according to the configurations will be passed to the business logic layer.
-
-##### 8.1.1.1 Basic Authentication - File User Store
-
-A GraphQL service can be secured using [Basic Authentication with File User Store](https://github.com/ballerina-platform/module-ballerina-auth/blob/master/docs/spec/spec.md#311-file-user-store) and optionally by enforcing authorization.
-
-When configured, it validates the `Authorization` header in the HTTP request that contains the GraphQL document. This reads the data from a `TOML` file, that stores the usernames and passwords for authentication and the scopes for authorization.
-
-###### Example: Declarative Basic Authentication with File User Store
-
-```ballerina
-@graphql:ServiceConfig {
-    auth: [
-        {
-            fileUserStoreConfig: {},
-            scopes: "admin"
-        }
-    ]
-}
-service on new graphql:Listener(9090) {
-    resource function get greeting() returns string {
-        return "Hello, World!";
-    }
-}
-```
-
-The `Config.toml` file below will be used to define the users.
-
-```toml
-[[ballerina.auth.users]]
-username="alice"
-password="alice@123"
-scopes=["developer"]
-
-
-[[ballerina.auth.users]]
-username="bob"
-password="bob@123"
-scopes=["developer", "admin"]
-```
-
-##### 8.1.1.2 Basic Authentication - LDAP User Store
-
-A GraphQL service can be secured using [Basic Authentication with LDAP User Store](https://github.com/ballerina-platform/module-ballerina-auth/blob/master/docs/spec/spec.md#312-ldap-user-store) and optionally by enforcing authorization.
-
-When configured, it validates the `Authorization` header in the HTTP request that contains the GraphQL document. This reads the data from the configured LDAP, which stores the usernames and passwords for authentication and the scopes for authorization.
-
-###### Example: Declarative Basic Authentication with LDAP User Store
-
-```ballerina
-@graphql:ServiceConfig {
-    auth: [
-        {
-            ldapUserStoreConfig: {
-                domainName: "bcssl.lk",
-                connectionUrl: "ldap://localhost:389",
-                connectionName: "cn=admin,dc=bcssl,dc=lk",
-                connectionPassword: "bcssl123",
-                userSearchBase: "ou=Users,dc=bcssl,dc=lk",
-                userEntryObjectClass: "inetOrgPerson",
-                userNameAttribute: "uid",
-                userNameSearchFilter: "(&(objectClass=inetOrgPerson)(uid=?))",
-                userNameListFilter: "(objectClass=inetOrgPerson)",
-                groupSearchBase: ["ou=Groups,dc=bcssl,dc=lk"],
-                groupEntryObjectClass: "groupOfNames",
-                groupNameAttribute: "cn",
-                groupNameSearchFilter: "(&(objectClass=groupOfNames)(cn=?))",
-                groupNameListFilter: "(objectClass=groupOfNames)",
-                membershipAttribute: "member",
-                userRolesCacheEnabled: true,
-                connectionPoolingEnabled: false,
-                connectionTimeout: 5,
-                readTimeout: 60
-            },
-            scopes: "admin"
-        }
-    ]
-}
-service /graphql on securedEP {
-    resource function get greeting() returns string {
-        return "Hello, World!";
-    }
-}
-```
-
-##### 8.1.1.3 JWT Authentication
-
-A GraphQL service can be secured using [JWT Authentication](https://github.com/ballerina-platform/module-ballerina-jwt/blob/master/docs/spec/spec.md) and by enforcing authorization optionally.
-
-When configured, it validates the JWT sent in the `Authorization` header in the HTTP request that contains the GraphQL document.
-
-###### Example: Declarative JWT Authentication
-
-```ballerina
-@graphql:ServiceConfig {
-    auth: [
-        {
-            jwtValidatorConfig: {
-                issuer: "wso2",
-                audience: "ballerina",
-                signatureConfig: {
-                    certFile: "path/to/public.crt"
-                },
-                scopeKey: "scp"
-            },
-            scopes: "admin"
-        }
-    ]
-}
-service /graphql on securedEP {
-    resource function get greeting() returns string {
-        return "Hello, World!";
-    }
-}
-```
-
-##### 8.1.1.4 OAuth2
-
-A GraphQL service can be secured using [OAuth2](https://github.com/ballerina-platform/module-ballerina-oauth2/blob/master/docs/spec/spec.md) and by enforcing authorization optionally.
-
-When configured, it validates the OAuth2 token sent in the `Authorization` header in the HTTP request that contains the GraphQL document. This calls the configured OAuth2 introspection endpoint to validate.
-
-###### Example: Declarative Approach to Secure Service Using OAuth2
+#### 9.2.3. Errors
 
-```ballerina
-@graphql:ServiceConfig {
-    auth: [
-        {
-            oauth2IntrospectionConfig: {
-                url: "https://localhost:9445/oauth2/introspect",
-                tokenTypeHint: "access_token",
-                scopeKey: "scp",
-                clientConfig: {
-                    customHeaders: {"Authorization": "Basic YWRtaW46YWRtaW4="},
-                    secureSocket: {
-                        cert: "path/to/public.crt"
-                    }
-                }
-            },
-            scopes: "admin"
-        }
-    ]
-}
-service /graphql on securedEP {
-    resource function get greeting() returns string {
-        return "Hello, World!";
-    }
-}
-```
-
-#### 8.1.2 Imperative Approach
-
-This is also known as the code-driven approach, which is used for advanced use cases, where users need to be worried more about how authentication and authorization work and need to have further customizations. The user has full control of the code-driven approach. The handler creation and authentication/authorization calls are made by the user at the business logic layer.
-
-The [`graphql:Context`](#101-context-object) object and the [`contextInit`](#713-context-initializer-function) method can be used to achieve this.
-
-##### 8.1.2.1 Basic Authentication - File User Store
-
-A file user store can be used to validate the `Authorization` header in the HTTP request that contains the GraphQL document.
-
-###### Example: Imperative Basic Authentication with File User Store
-
-```ballerina
-final http:ListenerFileUserStoreBasicAuthHandler handler = new;
-
-isolated function contextInit(http:RequestContext reqCtx, http:Request request) returns graphql:Context|error {
-    string authorization = check request.getHeader("Authorization");
-    graphql:Context context = new;
-    context.set("Authorization", authorization);
-    return context;
-}
-
-readonly service class AuthInterceptor {
-    *graphql:Interceptor;
-
-    isolated remote function execute(graphql:Context context, graphql:Field 'field) returns anydata|error {
-        value:Cloneable|isolated object {} authorization = check context.get("Authorization");
-        if authorization !is string {
-            return error("Failed to authorize");
-        }
-        auth:UserDetails|http:Unauthorized authn = handler.authenticate(authorization);
-        if authn is http:Unauthorized {
-            return error("Unauthorized");
-        }
-        http:Forbidden? authz = handler.authorize(authn, "admin");
-        if authz is http:Forbidden {
-            return error("Forbidden");
-        }
-        return context.resolve('field);
-    }
-}
-
-@graphql:ServiceConfig {
-    contextInit: contextInit,
-    interceptors: new AuthInterceptor()
-}
-service on new graphql:Listener(9090) {
-
-    resource function get greeting(graphql:Context context) returns string {
-        return "welcome";
-    }
-}
-```
-
-The `Config.toml` file below will be used to define the users.
-
-```toml
-[[ballerina.auth.users]]
-username="alice"
-password="alice@123"
-scopes=["developer"]
-
-
-[[ballerina.auth.users]]
-username="bob"
-password="bob@123"
-scopes=["developer", "admin"]
-```
-
-##### 8.1.2.2 Basic Authentication - LDAP User Store
-
-An LDAP user store can be used to validate the `Authorization` header in the HTTP request that contains the GraphQL document.
-
-###### Example: Imperative Basic Authentication with LDAP User Store
-
-```ballerina
-graphql:LdapUserStoreConfig config = {
-    domainName: "bcssl.lk",
-    connectionUrl: "ldap://localhost:389",
-    connectionName: "cn=admin,dc=bcssl,dc=lk",
-    connectionPassword: "bcssl123",
-    userSearchBase: "ou=Users,dc=bcssl,dc=lk",
-    userEntryObjectClass: "inetOrgPerson",
-    userNameAttribute: "uid",
-    userNameSearchFilter: "(&(objectClass=inetOrgPerson)(uid=?))",
-    userNameListFilter: "(objectClass=inetOrgPerson)",
-    groupSearchBase: ["ou=Groups,dc=bcssl,dc=lk"],
-    groupEntryObjectClass: "groupOfNames",
-    groupNameAttribute: "cn",
-    groupNameSearchFilter: "(&(objectClass=groupOfNames)(cn=?))",
-    groupNameListFilter: "(objectClass=groupOfNames)",
-    membershipAttribute: "member",
-    userRolesCacheEnabled: true,
-    connectionPoolingEnabled: false,
-    connectionTimeout: 5,
-    readTimeout: 60
-};
-final http:ListenerLdapUserStoreBasicAuthHandler handler = new (config);
-
-isolated function contextInit(http:RequestContext reqCtx, http:Request request) returns graphql:Context|error {
-    string authorization = check request.getHeader("Authorization");
-    graphql:Context context = new;
-    context.set("Authorization", authorization);
-    return context;
-}
-
-readonly service class AuthInterceptor {
-    *graphql:Interceptor;
-
-    isolated remote function execute(graphql:Context context, graphql:Field 'field) returns anydata|error {
-        value:Cloneable|isolated object {} authorization = check context.get("Authorization");
-        if authorization !is string {
-            return error("Failed to authorize");
-        }
-        auth:UserDetails|http:Unauthorized authn = handler->authenticate(authorization);
-        if authn is http:Unauthorized {
-            return error("Unauthorized");
-        }
-        http:Forbidden? authz = handler->authorize(authn, "admin");
-        if authz is http:Forbidden {
-            return error("Forbidden");
-        }
-        return context.resolve('field);
-    }
-}
-
-@graphql:ServiceConfig {
-    contextInit: contextInit,
-    interceptors: new AuthInterceptor()
-}
-service on new graphql:Listener(9090) {
-
-    resource function get greeting(graphql:Context context) returns string {
-        return "welcome";
-    }
-}
-```
-
-##### 8.1.2.3 JWT Authentication
-
-A JWT configuration can be used to validate the `Authorization` header in the HTTP request that contains the GraphQL document.
-
-###### Example: Imperative JWT Authentication
-
-```ballerina
-graphql:JwtValidatorConfig config = {
-    issuer: "ballerina",
-    audience: ["wso2"],
-    signatureConfig: {
-        jwksConfig: {
-            url: "https://localhost:8080/jwks"
-        }
-    }
-};
-final http:ListenerJwtAuthHandler handler = new (config);
-
-isolated function contextInit(http:RequestContext reqCtx, http:Request request) returns graphql:Context|error {
-    string authorization = check request.getHeader("Authorization");
-    graphql:Context context = new;
-    context.set("Authorization", authorization);
-    return context;
-}
-
-readonly service class AuthInterceptor {
-    *graphql:Interceptor;
-
-    isolated remote function execute(graphql:Context context, graphql:Field 'field) returns anydata|error {
-        value:Cloneable|isolated object {} authorization = check context.get("Authorization");
-        if authorization !is string {
-            return error("Failed to authorize");
-        }
-        jwt:Payload|http:Unauthorized authn = handler.authenticate(authorization);
-        if authn is http:Unauthorized {
-            return error("Unauthorized");
-        }
-        if authn is jwt:Payload {
-            http:Forbidden? authz = handler.authorize(authn, "admin");
-            if authz is http:Forbidden {
-                return error("Forbidden");
-            }
-        }
-        return context.resolve('field);
-    }
-}
-
-@graphql:ServiceConfig {
-    contextInit: contextInit,
-    interceptors: new AuthInterceptor()
-}
-service on new graphql:Listener(9090) {
-
-    resource function get greeting(graphql:Context context) returns string {
-        return "welcome";
-    }
-}
-```
-
-##### 8.1.2.4 OAuth2
-
-An OAuth2 introspection endpoint can be used to validate the `Authorization` header in the HTTP request that contains the GraphQL document.
-
-###### Example: Imperative Approach to Secure Service Using OAuth2
-
-```ballerina
-graphql:OAuth2IntrospectionConfig config = {
-    url: "https://localhost:8080/oauth2/introspect",
-    tokenTypeHint: "access_token"
-};
-final http:ListenerOAuth2Handler handler = new (config);
-
-isolated function contextInit(http:RequestContext reqCtx, http:Request request) returns graphql:Context|error {
-    string authorization = check request.getHeader("Authorization");
-    graphql:Context context = new;
-    context.set("Authorization", authorization);
-    return context;
-}
-
-readonly service class AuthInterceptor {
-    *graphql:Interceptor;
-
-    isolated remote function execute(graphql:Context context, graphql:Field 'field) returns anydata|error {
-         value:Cloneable|isolated object {} authorization = check context.get("Authorization");
-        if authorization !is string {
-            return error("Failed to authorize");
-        }
-        oauth2:IntrospectionResponse|http:Unauthorized|http:Forbidden auth = handler->authorize(authorization, "admin");
-        if auth is http:Unauthorized {
-            return error("Unauthorized");
-        }
-        if auth is http:Forbidden {
-            return error("Forbidden");
-        }
-        return context.resolve('field);
-    }
-}
-
-@graphql:ServiceConfig {
-    contextInit: contextInit,
-    interceptors: new AuthInterceptor()
-}
-service on new graphql:Listener(9090) {
-
-    resource function get greeting(graphql:Context context) returns string {
-        return "welcome";
-    }
-}
-```
-
-### 8.2 Client Authentication and Authorization
-
-Authentication and authorization in Ballerina GraphQL clients can be enabled using the declarative approach.
-
-##### 8.2.1 Basic Authentication
-
-Ballerina GraphQL clients enable basic authentication with credentials by setting the `graphql:CredentialsConfig` configurations in the client. The requests from the client are automatically enriched with the `Authorization: Basic <token>` header when passing the `graphql:CredentialsConfig` for the `auth` configuration of the client.
-
-###### Example: Client Using Declarative Basic Authentication
-
-```ballerina
-public function main() returns error? {
-    graphql:Client graphqlClient = check new ("localhost:9090/graphql",
-        auth = {
-            username: "bob",
-            password: "bob@123"
-        }
-    );
-    string document = "{ one: profile(id: 100) {name} }";
-    ProfileResponseWithErrors response = check graphqlClient->execute(document);
-    // ...
-}
-```
-
-##### 8.2.2 Bearer Token Authentication
-
-Ballerina GraphQL clients enable authentication using bearer tokens by setting the `graphql:BearerTokenConfig` configurations in the client. The requests from the client are automatically enriched with the `Authorization: Bearer <token>` header when passing the `graphql:BearerTokenConfig` for the `auth` configuration of the client.
-
-###### Example: Client Using Declarative Bearer Token Authentication
-
-```ballerina
-public function main() returns error? {
-    graphql:Client graphqlClient = check new ("localhost:9090/graphql",
-        auth = {
-            token: "56ede317-4511-44b4-8579-a08f094ee8c5"
-        }
-    );
-    string document = "{ one: profile(id: 100) {name} }";
-    ProfileResponseWithErrors response = check graphqlClient->execute(document);
-    // ...
-}
-```
-
-##### 8.2.3 Self-Signed JWT Authentication
-
-Ballerina GraphQL clients enable authentication using JWTs by setting the `graphql:JwtIssuerConfig` configurations in the client.  The requests from the client are automatically enriched with the `Authorization: Bearer <token>` header when passing the `graphql:JwtIssuerConfig` for the `auth` configuration of the client.
-
-###### Example: Client Using Declarative Self-Signed JWT Authentication
-
-```ballerina
-public function main() returns error? {
-    graphql:Client graphqlClient = check new ("localhost:9090/graphql",
-        auth = {
-            username: "ballerina",
-            issuer: "wso2",
-            audience: ["ballerina", "ballerina.org", "ballerina.io"],
-            keyId: "5a0b754-895f-4279-8843-b745e11a57e9",
-            jwtId: "JlbmMiOiJBMTI4Q0JDLUhTMjU2In",
-            customClaims: {scp: "admin"},
-            expTime: 3600,
-            signatureConfig: {
-                config: {
-                    keyFile: "path/to/private.key"
-                }
-            }
-        }
-    );
-    string document = "{ one: profile(id: 100) {name} }";
-    ProfileResponseWithErrors response = check graphqlClient->execute(document);
-    // ...
-}
-```
-
-##### 8.2.4 OAuth2
-
-Ballerina GraphQL clients enable authentication using OAuth2 by setting the `graphql:OAuth2GrantConfig` configurations in the client. The requests from the client are automatically enriched with the `Authorization: Bearer <token>` header when passing the `graphql:OAuth2GrantConfig` for the `auth` configuration of the client. Following are the supported OAuth2 grant types.
-
-###### 8.2.4.1 Client Credentials Grant Type
-
-```ballerina
-graphql:Client graphqlClient = check new ("localhost:9090/graphql",
-    auth = {
-        tokenUrl: "localhost:9445/oauth2/token",
-        clientId: "FlfJYKBD2c925h4lkycqNZlC2l4a",
-        clientSecret: "PJz0UhTJMrHOo68QQNpvnqAY_3Aa",
-        scopes: "admin",
-        clientConfig: {
-            secureSocket: {
-                cert: "path/to/public.crt"
-            }
-        }
-    }
-);
-```
-
-###### 8.2.4.2 Password Grant Type
-
-```ballerina
-graphql:Client graphqlClient = check new ("localhost:9090/graphql",
-    auth = {
-        tokenUrl: "https://localhost:9445/oauth2/token",
-        username: "admin",
-        password: "admin",
-        clientId: "FlfJYKBD2c925h4lkycqNZlC2l4a",
-        clientSecret: "PJz0UhTJMrHOo68QQNpvnqAY_3Aa",
-        scopes: "admin",
-        refreshConfig: {
-            refreshUrl: "https://localhost:9445/oauth2/token",
-            scopes: "hello",
-            clientConfig: {
-                secureSocket: {
-                    cert: "path/to/public.crt"
-                }
-            }
-        },
-        clientConfig: {
-            secureSocket: {
-                cert: "path/to/public.crt"
-            }
-        }
-    }
-);
-```
-
-###### 8.2.4.3 Refresh Token Grant Type
-
-```ballerina
-graphql:Client graphqlClient = check new ("localhost:9090/graphql",
-    auth = {
-        refreshUrl: "https://localhost:9445/oauth2/token",
-        refreshToken: "24f19603-8565-4b5f-a036-88a945e1f272",
-        clientId: "FlfJYKBD2c925h4lkycqNZlC2l4a",
-        clientSecret: "PJz0UhTJMrHOo68QQNpvnqAY_3Aa",
-        scopes: "admin",
-        clientConfig: {
-            secureSocket: {
-                cert: "path/to/public.crt"
-            }
-        }
-    }
-);
-```
-
-###### 8.2.4.4 JWT Bearer Grant Type
-
-```ballerina
-graphql:Client graphqlClient = check new ("localhost:9090/graphql",
-    auth = {
-        tokenUrl: "https://localhost:9445/oauth2/token",
-        assertion: "eyJhbGciOiJFUzI1NiIsImtpZCI6Ij[...omitted for brevity...]",
-        clientId: "FlfJYKBD2c925h4lkycqNZlC2l4a",
-        clientSecret: "PJz0UhTJMrHOo68QQNpvnqAY_3Aa",
-        scopes: "admin",
-        clientConfig: {
-            secureSocket: {
-                cert: "path/to/public.crt"
-            }
-        }
-    }
-);
-```
-
-### 8.3 SSL/TLS and Mutual SSL
-
-The Ballerina GraphQL listeners/clients can be used to communicate via a secured connection. This section defines the specifications for creating Ballerina GraphQL listeners and clients to communicate via a secured connection.
-
-### 8.3.1 Listener
-
-#### 8.3.1.1 SSL/TLS
-
-The GraphQL listener can be secured to communicate via HTTPS using SSL/TLS. The `graphql:ListenerSecureSocket` can be used to configure the listener to expose an HTTPS connection.
-
-Alternatively, an HTTP listener configured to connect with an HTTPS client can also be used to create the GraphQL listener to expose an HTTPS connection.
-
-###### Example: SSL/TLS Configuration of the GraphQL Listener
-
-```ballerina
-listener graphql:Listener securedGraphqlListener = new(9090,
-    secureSocket = {
-        key: {
-            certFile: "/path/to/public.crt",
-            keyFile: "/path/to/private.key"
-        }
-    }
-);
-
-service on securedGraphqlListener {
-    resource function get greeting() returns string {
-        return "Hello, World!";
-    }
-}
-```
-
-###### Example: GraphQL Listener Using an SSL/TLS Configured HTTP Listener
-
-```ballerina
-listener http:Listener securedHttpListener = new(9090,
-    secureSocket = {
-        key: {
-            certFile: "/path/to/public.crt",
-            keyFile: "/path/to/private.key"
-        }
-    }
-);
-listener graphql:Listener securedGraphqlListener = new (securedHttpListener);
-
-service on securedGraphqlListener {
-    resource function get greeting() returns string {
-        return "Hello, World!";
-    }
-}
-```
-
-#### 8.3.1.2 Mutual SSL
-
-The GraphQL listener supports mutual SSL, which is a certificate-based authentication process in which two parties (the client and the server) authenticate each other by verifying the digital certificates.
-
-The `graphql:ListenerSecureSocket` configuration can be used to configure mutual SSL for a GraphQL listener.
-
-Alternatively, an HTTP listener configured to connect with a client with mutual SSL can also be used to create the GraphQL listener to expose an HTTPS connection.
-
-###### Example: Mutual SSL Configuration of the GraphQL Listener
-
-```ballerina
-listener graphql:Listener securedGraphqlListener = new(9090,
-    secureSocket = {
-        key: {
-            certFile: "/path/to/public.crt",
-            keyFile: "/path/to/private.key"
-        },
-        mutualSsl: {
-            verifyClient: http:REQUIRE,
-            cert: "/path/to/public.crt"
-        },
-        protocol: {
-            name: http:TLS,
-            versions: ["TLSv1.2", "TLSv1.1"]
-        },
-        ciphers: ["TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA"]
-    }
-);
-
-service on securedGraphqlListener {
-    resource function get greeting() returns string {
-        return "Hello, World!";
-    }
-}
-```
-
-###### Example: GraphQL Listener Using a Mutual SSL Configured HTTP Listener
-
-```ballerina
-listener http:Listener securedHttpListener = new(9090,
-    secureSocket = {
-        key: {
-            certFile: "/path/to/public.crt",
-            keyFile: "/path/to/private.key"
-        },
-        mutualSsl: {
-            verifyClient: http:REQUIRE,
-            cert: "/path/to/public.crt"
-        },
-        protocol: {
-            name: http:TLS,
-            versions: ["TLSv1.2", "TLSv1.1"]
-        },
-        ciphers: ["TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA"]
-    }
-);
-listener graphql:Listener securedGraphqlListener = new (securedHttpListener);
-
-service on securedGraphqlListener {
-    resource function get greeting() returns string {
-        return "Hello, World!";
-    }
-}
-```
-
-### 8.3.2 Client
-
-#### 8.3.2.1 SSL/TLS
-
-A GraphQL client can communicate with a secured GraphQL service via SSL/TLS. The `graphql:ClientSecureSocket` configuration can be used to provide configurations related to SSL/TLS.
-
-###### Example: GraphQL Client Using SSL/TLS
-
-```ballerina
-public function main() returns error? {
-    graphql:Client graphqlClient = check new ("localhost:9090/graphql",
-       secureSocket = {
-            cert: "path/to/public.crt"
-        }
-    );
-    string document = "{ one: profile(id: 100) {name} }";
-    ProfileResponseWithErrors response = check graphqlClient->execute(document);
-    // ...
-}
-```
-
-#### 8.3.2.2 Mutual SSL
-
-A GraphQL client can communicate with a secured GraphQL service using mutual SSL. Mutual SSL can be enabled by providing the `graphql:ClientSecureSocket` value for the `auth` configuration of the client along with providing the client certificate and key files via the `key` configuration of the `graphql:ClientSecureSocket`.
-
-###### Example: GraphQL Client Using Mutual SSL
-
-```ballerina
-public function main() returns error? {
-    graphql:Client graphqlClient = check new ("localhost:9090/graphql",
-       secureSocket = {
-            key: {
-                certFile: "path/to/public.crt",
-                keyFile: "path/to/private.key"
-            },
-            cert: "path/to/public.crt",
-            protocol: {
-                name: http:TLS
-            },
-            ciphers: ["TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA"]
-        }
-    );
-    string document = "{ one: profile(id: 100) {name} }";
-    ProfileResponseWithErrors response = check graphqlClient->execute(document);
-    // ...
-}
-```
-
-## 9. Tools
-
-### 9.1 GraphiQL client
+| Type                  | Meaning                                                              |
+|-----------------------|----------------------------------------------------------------------|
+| `graphql:ServiceError` | An error with `extensions`, returned by a method (rule 5).          |
+| any `error`           | An error without `extensions` (rule 4).                              |
 
-The Ballerina GraphQL package provides an integrated GraphiQL client tool which is provided by the GraphQL Foundation. The client is implemented using CDN assets, and it provides a Graphical User Interface to execute the GraphQL queries. To enable the GraphiQL client, configuration should be provided as mentioned in the [GraphiQL configuration](#715-graphiql-configurations) section.
+#### 9.2.4. Interactions
 
-If the configurations are provided correctly, the GraphiQL client tool will be served at the given path when the service starts. The client can be accessed via a web browser.
+- The interceptors are specified in the interceptors section; the `Context` function `__addError` is specified in [The `__addError` function](#93-the-__adderror-function).
 
-###### Example: Enable GraphiQL Client
+#### 9.2.5. Example: Error with extensions
 
 ```ballerina
-@graphql:ServiceConfig {
-    graphiql: {
-        enabled: true,
-        path: "/ballerina/graphiql"
-    }
+resource function get book(int id) returns Book|graphql:ServiceError {
+    return error graphql:ServiceError("Book not found", message = "Book not found",
+            extensions = {code: "NOT_FOUND"});
 }
-service on new graphql:Listener(9090) {
-    resource function get greeting() returns string {
-        return "Hello, World!";
-    }
-}
-````
-
->**Note:** The GraphiQL client is used as a tool to help developers when writing a GraphQL service, and It is recommended not to enable it in production environments.
-
-## 10. Advanced Features
-
-### 10.1 Context Object
-
-The `graphql:Context` object is used to pass meta-information of a request among the graphql resolvers. It will be created per each request.
-
-Attributes can be stored in the `graphql:Context` object using key-value pairs and can be retrieved back when needed.
-
-#### 10.1.1 Context Methods
-
-The `graphql:Context` object provides a set of methods for handling attributes.
-
-##### 10.1.1.1 Set Attribute in Context
-
-To set an attribute in the `graphql:Context` object, the `set()` method can be used. It requires two parameters.
-
-* `key`: The key of the attribute. This key can be used to retrieve the attribute back when needed. The `key` must be a `string`.
-* `value`: The value of the attribute. The type of this parameter is `value:Cloneable|isolated object {}`. This means the values can be any immutable type, `readonly` value, or an isolated object.
-
-###### Example: Set Attribute in Context
-
-```ballerina
-graphql:Context context = new;
-
-context.set("key", "value");
-```
-
->**Note:** If the provided key already exists in the context, the value will be replaced.
-
-##### 10.1.1.2 Get Attribute from Context
-
-To get an attribute from the `graphql:Context` object, the `get()` method can be used. It requires one parameter.
-
-* `key`: This is the key of the attribute that needs to be retrieved.
-
-If the key does not exist in the context, the `get` method will return a `graphql:Error`.
-
-###### Example: Get Context Attribute
-
-```ballerina
-value:Cloneable|isolated object {}|graphql:Error attribute = context.get("key");
-```
-
-##### 10.1.1.3 Remove Attribute from Context
-
-To remove an attribute from the `graphql:Context` object, the `remove` method can be used. It requires one parameter.
-
-* `key`: This is the key of the attribute that needs to be removed.
-
-If the key does not exist in the context, the `remove` method will return a `graphql:Error`.
-
-###### Example: Remove Context Attribute
-
-```ballerina
-graphql:Error? result = context.remove("key");
-```
-
->**Note:** Even though the functionalities are provided to update/remove attributes in the context, it is discouraged to do such operations. The reason is that destructive modifications may cause issues in parallel executions of the Query operations.
-
-##### 10.1.1.4 Register DataLoader in Context
-
-To register a [DataLoader](#106-dataloader) in the `graphql:Context` object, you can use the `registerDataLoader()` method, which requires two parameters.
-
-* `key`: The key used to identify a specific DataLoader instance. This key can later be used to retrieve the DataLoader instance when needed. The `key` must be a `string`.
-* `dataloader`: The DataLoader instance.
-
-###### Example: Register DataLoader in Context
-
-```ballerina
-graphql:Context context = new;
-
-context.registerDataLoader("authorLoader", new dataloader:DefaultDataLoader(authorBatchFunction));
-```
-
-##### 10.1.1.5 Get DataLoader from Context
-
-To obtain a DataLoader from the `graphql:Context` object, you can use the `getDataLoader()` method, which takes one parameter.
-
-* `key`: This is the key of the DataLoader instance that needs to be retrieved.
-
-If the specified key does not exist in the context, the `getDataLoader()` method will raise a panic.
-
-###### Example: Get DataLoader from Context
-
-```ballerina
-dataloader:DataLoader authorLoader = context.getDataLoader("authorLoader");
-```
-
-##### 10.1.1.6 Invalidate Cache from Context
-
-The `invalidate()` method can be used to invalidate cache entries from the cache that are related to a particular field. It requires one parameter:
-
-* `path` - The path of the field that needs to be invalidated from the cache. The path should be specified as field names (not aliases) combined with periods.
-
-If the provided path does not match any existing cache entries, an error will be returned.
-
-###### Example: Invalidate Cache from Context
-
-```ballerina
-check context.invalidate("profile.address.city");
 ```
-
-##### 10.1.1.7 Invalidate All Caches from Context
 
-To clear the entire cache table, you can use the `invalidateAll` method. This method does not take any arguments. An error will be returned if the cache table cannot be cleared.
+For `{ book(id: 7) { title } }` the response holds one error with `"extensions": {"code": "NOT_FOUND"}`, a location and the path `["book"]` (rules 1 and 4).
 
-###### Example: Invalidate All Caches from Context
-
-```ballerina
-check context.invalidateAll();
-```
+#### 9.2.6. Example: Nullable and non-null fields
 
-#### 10.1.2 Accessing the Context Object
+For a field `age` of the return type `int|error?` that returns an error, `age` is `null` and the parent object stays in `data` (rule 2). For the return type `int|error` the null propagates to the parent object (rule 2).
 
-The `graphql:Context` can be accessed inside any resolver. When needed, the `graphql:Context` should be added as a parameter of the `resource` or `remote` method representing a GraphQL field.
+### 9.3. The `__addError` function
 
->**Note:** It is recommended to add the `graphql:Context` as the first parameter as a convention, to increase the readability of the code.
+#### 9.3.1. Description
 
-###### Example: Accessing the Context
+The function `graphql:__addError` adds an error object to the response of the request without changing the value of any field.
 
-```ballerina
-service on new graphql:Listener(9090) {
-    resource function get profile(graphql:Context context) returns Profile|error {
-        value:Cloneable|isolated object {} attribute = check context.get("key");
-        // ...
-    }
-}
+#### 9.3.2. Behaviour
 
-type Profile record {|
-    string name;
-    int age;
-|};
-```
+1. The function takes the `Context` of the request and a `graphql:ErrorDetail`, and adds a copy of the detail to the errors of the request.
+2. The error object in the response has exactly the fields of the detail: no `locations`, `path` or `extensions` is added when the detail has none.
+3. The function does not change the value of the field that is being resolved and does not stop the method. The response can hold `data` with a value and the added error.
+4. The added errors are sorted with all the other errors, see [Response formatting](#79-response-formatting).
+5. The function does not log.
+6. The errors that are added to a context that is not the context of a request in progress are not sent: _unspecified_.
 
->**Note:** The parameter `graphql:Context` should be used only when it is required to use the context.
+#### 9.3.3. Interactions
 
-###### Example: Accessing the Context from an Object
+- It can be called from a method or an interceptor that has the context.
 
-The following example shows how to access the context from an Object. When a Ballerina service type is used as an `Object` type in GraphQL, the resource methods in the service can also access the context when needed.
+#### 9.3.4. Example: Adding an error
 
 ```ballerina
-service on new graphql:Listener(9090) {
-    resource function get profile() returns Profile {
-    }
+resource function get greeting(graphql:Context ctx, graphql:Field 'field) returns string? {
+    graphql:__addError(ctx, {message: "added", locations: ['field.getLocation()],
+            path: 'field.getPath()});
+    return "ok";
 }
-
-service class Profile {
-    private final string name;
-    private final int age;
-
-    function init(string name, int age) {
-        self.name = name;
-        self.age = age;
-    }
-
-    resource function get name() returns string {
-        return self.name;
-    }
-
-    // Access the context inside a GraphQL object
-    resource function get age(graphql:Context context) returns int {
-        value:Cloneable|isolated object {} attribute = check context.get("key");
-        // ...
-        return self.age;
-    }
-}
-```
-
-#### 10.1.3 Resolving Field Value
-
-To resolve the value of a field, the `resolve()` method can be used. This requires the `graphql:Field` object which is related to the particular field that is going to be resolved. If the resolver has interceptors attached, the interceptors will be executed until there are no more interceptors left. If there are no interceptors left, the actual resolver will be executed.
-
-```ballerina
-public isolated function resolve(graphql:Field ‘field) returns anydata;
 ```
-
-### 10.2 Field Object
 
-The `graphql:Field` object is used to access the meta-information of a field in a GraphQL document. This object can be used to retrieve information about a particular field of a GraphQL document, from a Ballerina GraphQL `resource` or `remote` method.
+The response has `"data": {"greeting": "ok"}` and one error with the message `added` (rules 1 to 3).
 
-#### 10.2.1 Field Object Methods
+## 10. Context
 
-##### 10.2.1.1 Get Field Name
+### 10.1. Description
 
-This method returns the name of the currently executing field. It returns a `string`.
-
-###### Example: Get Field Name
-
-```ballerina
-service on new graphql:Listener(9090) {
-    resource function get profile(graphql:Field 'field) returns Profile {
-        string name = 'field.getName();
-    }
-}
-```
+The `graphql:Context` object carries per-request state between the resolvers and interceptors of one operation. It stores key-value attributes, registers DataLoaders, invalidates server-side cache entries, and continues the execution of a field through the interceptor chain.
 
-##### 10.2.1.2 Get Field Alias
+### 10.2. Configuration
 
-This method returns the alias of the currently executing field as a `string`. If the field does not have an alias, it returns the field name.
+| Field         | Type          | Default                                      | Meaning                                                                                                                                                                                                                       |
+|---------------|---------------|----------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `contextInit` | `ContextInit` | a function that returns a new empty `Context` | Field of `graphql:ServiceConfig`. The function is called with the `http:RequestContext` and the `http:Request` of the incoming request to create the `Context` for that request. See [Service](#4-service) for the annotation. |
 
-###### Example: Get Field Alias
+### 10.3. Behaviour
 
-```ballerina
-service on new graphql:Listener(9090) {
-    resource function get profile(graphql:Field 'field) returns Profile {
-        srting alias = 'field.getAlias();
-    }
-}
-```
+1. The service calls `contextInit` once for every HTTP request, before authentication and before the document is parsed. For a WebSocket connection it calls `contextInit` once, with the upgrade request, when the connection is established (see [Subscriptions](#13-subscriptions)). The `Context` it returns is the `Context` of every resolver and interceptor of that request, or of every subscription of that connection.
+2. A `Context` created by `contextInit` is not shared between requests or between connections.
+3. `set` stores a value under a string key. If the key already exists, the value is replaced. The empty string is a valid key.
+4. A value that is a `value:Cloneable` is stored as a clone, so later changes to the original value are not visible through the `Context`. An `isolated object` is stored by reference.
+5. The behaviour of `set` with the value `()` is _unspecified_.
+6. `get` returns the value stored under the key. A `value:Cloneable` is returned as a clone, and an `isolated object` is returned as the stored object.
+7. `get` returns a `graphql:Error` if the key is not present. The message of the error is _implementation-defined_.
+8. `remove` removes the attribute stored under the key and returns its value. It returns a `graphql:Error` if the key is not present, and a later `get` for the same key returns a `graphql:Error`.
+9. `registerDataLoader` stores a DataLoader under a key, replacing the DataLoader previously registered under that key. `getDataLoader` returns the DataLoader registered under the key and panics if none is registered. DataLoader behaviour is specified in [DataLoader](#16-dataloader).
+10. `invalidate` removes every server-side cache entry whose key starts with the given path followed by a period, where the path consists of field names, not aliases, joined with periods. It returns `()` when no entry matches and when caching is not enabled. It returns the error of the underlying cache when an entry cannot be removed. Cache keys are specified in [Caching](#17-caching).
+11. `invalidateAll` removes every server-side cache entry. It returns `()` when caching is not enabled, and the error of the underlying cache when the entries cannot be removed.
+12. `resolve` takes a [`graphql:Field`](#11-field-object) and returns the value that results from continuing the execution of that field, as specified in [Interceptors](#12-interceptors): the next interceptor of the field, or, when there is none, the resolver.
+13. When the resolver or an interceptor fails with an error, `resolve` returns a `graphql:ErrorDetail` value that describes the error instead of an `error`.
+14. The attributes of a `Context` can be read and written by resolvers that run concurrently. Query fields are resolved concurrently when the service object is `isolated`, and sequentially in document order otherwise. Mutation fields are always resolved sequentially in document order. An attribute written by one field is therefore visible to a sibling field of a query only if the order of execution makes it so, which is _unspecified_.
+15. For a subscription, one `Context` serves every subscription operation of the connection, and keeps its attributes between the events of a subscription. After each event the errors that the `Context` collected for that event are discarded.
+16. A resolver, a remote method or an interceptor's `execute` method receives the `Context` when it declares a parameter of type `graphql:Context`, at any position and with any name. The parameter is not an argument of the GraphQL field, and it does not appear in the schema.
 
-##### 10.2.1.3 Get Field Path
+### 10.4. Errors
 
-This method returns the path of the currently executing field as an array of `int` and `string`. The path is an array of indices and keys that can be used to traverse the response JSON to reach the current field.
+| Condition                                              | Outcome                                                                                              |
+|--------------------------------------------------------|------------------------------------------------------------------------------------------------------|
+| `get` or `remove` with a key that is not present       | Returns a `graphql:Error`.                                                                           |
+| `getDataLoader` with a key that is not registered      | Panics. The panic is not converted to a GraphQL error.                                               |
+| `invalidate` or `invalidateAll` fails in the cache     | Returns the `error` of the cache to the caller.                                                      |
+| `contextInit` returns a `graphql:AuthnError` or a `graphql:AuthzError` | HTTP: the request is answered with status `400`. WebSocket: the upgrade is rejected with status `400`. |
+| `contextInit` returns any other `error`                | HTTP: the request is answered with status `500`. WebSocket: the upgrade is rejected with status `400`. |
 
-###### Example: Get Field Path
+For an HTTP request the body of the response of a failed `contextInit` is a JSON object with an `errors` array that holds one entry with the `message` of the error, and the `extensions` of the error when its detail is a `graphql:ErrorDetail` with `extensions`. For a WebSocket upgrade the body carries no extensions.
 
-```ballerina
-service on new graphql:Listener(9090) {
-    resource function get profile(graphql:Field 'field) returns Profile {
-        (int|string)[] path = 'field.getPath();
-    }
-}
-```
+### 10.5. Interactions
 
-##### 10.2.1.4 Get Subfield Names
+- `contextInit` runs before the authentication of the service, so a `contextInit` error is returned before an authentication failure is evaluated. See [Authentication and TLS](#22-authentication-and-tls).
+- The `Context` that a resolver receives is the same object that the interceptors of that field receive. See [Interceptors](#12-interceptors).
+- Cache invalidation applies to the cache of the service. See [Caching](#17-caching).
 
-This method returns the names of the subfields of the currently executing field as an array of `string`s. If the field does not have any subfields, it returns an empty array.
+### 10.6. Example: Attributes
 
-###### Example: Get Subfield Names
+Rules illustrated: 3, 4, 7, 8.
 
 ```ballerina
-service on new graphql:Listener(9090) {
-    resource function get profile(graphql:Field 'field) returns Profile {
-        string[] subfieldNames = 'field.getSubfieldNames();
-    }
+isolated function attributes(graphql:Context context) returns string[]|error {
+    context.set("k", "v1");
+    context.set("k", "v2");
+    string[] result = [];
+    result.push((check context.get("k")).toString());   // "v2": the value was replaced
+    _ = check context.remove("k");
+    value:Cloneable|isolated object {}|graphql:Error missing = context.get("k");
+    result.push(missing is graphql:Error ? "missing" : "present");   // "missing"
+    return result;
 }
 ```
-
-##### 10.2.1.5 Get Field Type
 
-This method returns the type of the currently executing field as a `graphql:__Type` record. The `graphql:__Type` record can be used to retrieve information about the type of the currently executing field.
+## 11. Field object
 
-###### Example: Get Field Type
+### 11.1. Description
 
-```ballerina
-service on new graphql:Listener(9090) {
-    resource function get profile(graphql:Field 'field) returns Profile {
-        graphql:__Type type = 'field.getType();
-        // ...
-    }
-}
-```
+The `graphql:Field` object describes the field of the GraphQL document that is being resolved: its name, alias, response path, type, location and the fields selected under it.
 
-##### 10.2.1.6 Get Subfields
+### 11.2. Behaviour
 
-This method returns the subfields of the currently executing field as an array of `graphql:Field` objects. It will return `nil` if the field is not an `INTERFACE` or an `OBJECT`, i.e. if it does not have subfields.
+1. A resolver, a remote method or an interceptor's `execute` method receives the `Field` when it declares a parameter of type `graphql:Field`, at any position and with any name. The parameter is not an argument of the GraphQL field, and it does not appear in the schema.
+2. The `Field` describes one selection of the document, so two selections of the same schema field with different aliases are resolved with two `Field` objects.
+3. `getName` returns the name of the field as declared in the schema, and `getAlias` returns the alias of the selection, or the name when the selection has no alias.
+4. `getPath` returns the path of the field in the response: the aliases of the fields from the root of the operation to this field, with the zero-based index of each list element that the path passes through.
+5. `getType` returns the schema type of the field, including its wrapping types. A field declared as non-null has the kind `NON_NULL`, whose `name` is `()` and whose `ofType` is the wrapped type; a list has the kind `LIST` in the same way.
+6. `getLocation` returns the line and the column, both starting at 1, of the field in the document.
+7. `getSubfieldNames` returns the names of the fields selected directly under the field, and `getSubfields` returns one `Field` for each of them, in the same order. Fields that are selected through named fragments and inline fragments are included as if they were written in place.
+8. Selections with the same alias are merged: the merged field appears once, at the position of its first occurrence, with the selections of all occurrences combined. Selections with different aliases are separate entries, so `getSubfieldNames` returns the same name twice when the field is selected under two aliases.
+9. A field is not included when its selection is removed by `@skip` or `@include`.
+10. A field is included only when the schema type of the field, or one of the possible types of that type, declares a field with that name. The introspection field `__typename` is therefore not included.
+11. For a field of an interface or union type, the subfields that are selected for any possible type are included, whatever the runtime type of the value is.
+12. The order of the entries when fragments on different type conditions are combined with fields is _unspecified_.
+13. When no subfield is selected, for example for a field of a scalar or enum type, `getSubfieldNames` returns an empty array and `getSubfields` returns `()`.
+14. Each `Field` that `getSubfields` returns reports its own name, alias, type (the type that the declaring type gives the field), location (the first occurrence) and subfields. Its path consists of the path of this field, in which every list index is replaced by the string `"@"`, followed by `"@"` for each list wrapper of the type of this field, followed by the name of the subfield.
+15. The `Field` of a field that is resolved inside a list reports the index of its list element in `getPath`. The `Field` of the list field itself reports its own path without an index.
 
-#### Example: Get Subfields
+### 11.3. Interactions
 
-```ballerina
-service on new graphql:Listener(9090) {
-    resource function get profile(graphql:Field 'field) returns Profile {
-        graphql:Field[] subfields = 'field.getSubfields();
-    }
-}
-```
+- The `Field` is the argument of `Context.resolve` and of the `execute` method of an interceptor. See [Context](#10-context) and [Interceptors](#12-interceptors).
+- The `Field` of a subscription is created when the subscription starts and describes the root field of the subscription operation, not an event. See [Subscriptions](#13-subscriptions).
+- Directives are applied before the subfields are computed. See [Directives](#8-directives).
 
-##### 10.2.1.7 Get Field Location
+### 11.4. Example: Subfields with fragments and aliases
 
-This method returns the location of the field in the GraphQL document as a `graphql:Location` record. It includes the line and the column number of the field in the GraphQL document.
+Rules illustrated: 7, 8, 13.
 
-###### Example: Get Field Location
+For the field `nested` of the service
 
 ```ballerina
-service on new graphql:Listener(9090) {
-    resource function get profile(graphql:Field 'field) returns Profile {
-        graphql:Location location = 'field.getLocation();
-    }
+service /f on new graphql:Listener(9090) {
+    resource function get nested(graphql:Field 'field) returns Nested { ... }
 }
 ```
-
-#### 10.2.2 Accessing the Field Object
-
-The `graphql:Field` can be accessed inside any resolver. When needed, the `graphql:Field` should be added as a parameter of the `resource` or `remote` method representing a GraphQL field.
 
->**Note:** It is recommended to add the `graphql:Field` as the first parameter, or the second parameter (if the `graphql:Context` is present as the first parameter) as a convention, to increase the readability of the code.
+where `Nested` declares the string fields `desc` and `other`, the document `{ nested { ...F ... on Nested { other } desc } } fragment F on Nested { desc other }` gives `getSubfieldNames()` equal to `["desc", "other"]`, because the selections of `desc` and of `other` are merged. The document `{ nested { a: desc b: desc other } }` gives `["desc", "desc", "other"]`, and `getSubfields()` returns three `Field` objects with the aliases `a`, `b` and `other`. For the field `desc`, `getSubfieldNames()` returns `[]` and `getSubfields()` returns `()`.
 
-###### Example: Accessing the Field
+## 12. Interceptors
 
-```ballerina
-service on new graphql:Listener(9090) {
-    resource function get profile(graphql:Field 'field) returns Profile|error {
-        string fieldName = 'field.getName();
-        // ...
-    }
-}
+### 12.1. Description
 
-type Profile record {|
-    string name;
-    int age;
-|};
-```
+An interceptor runs code before and after a field is resolved. Interceptors are configured for the whole service or for a single field, and they form a chain around the resolver.
 
-###### Example: Accessing the Field when Context is Present
+### 12.2. Configuration
 
-```ballerina
-service on new graphql:Listener(9090) {
-    resource function get profile(graphql:Context context, graphql:Field 'field) returns Profile|error {
-        string fieldName = 'field.getName();
-        // ...
-    }
-}
+| Field                                          | Type                                                              | Default | Meaning                                                                                                                                                                                                                                    |
+|------------------------------------------------|-------------------------------------------------------------------|---------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `interceptors` of `graphql:ServiceConfig`      | one `readonly & Interceptor`, or an array of `readonly & Interceptor` | `[]`    | The service interceptors. A single interceptor is the same as an array of that interceptor. An empty array configures no interceptor.                                                                                                     |
+| `interceptors` of `graphql:ResourceConfig`     | one `readonly & Interceptor`, or an array of `readonly & Interceptor` | `[]`    | The field interceptors of the resource method or remote method that the annotation is attached to.                                                                                                                                         |
+| `global` of `graphql:InterceptorConfig`        | `boolean`                                                         | `true`  | Annotation of the interceptor class. `true` applies a service interceptor to every field of the service. `false` applies it only to the top-level fields. The value has no effect on an interceptor that is configured as a field interceptor. |
 
-type Profile record {|
-    string name;
-    int age;
-|};
-```
+### 12.3. Behaviour
 
-###### Example: Accessing the Field from an Object
+1. An interceptor is an object of a `readonly` service class that includes `graphql:Interceptor`. The interceptor has a remote method `execute` with a `graphql:Context` and a `graphql:Field` parameter, which returns `anydata|error`. The same interceptor object is used for every request, so `execute` can run concurrently.
+2. The chain of a field consists of the service interceptors that apply to the field, in the order of the array, followed by the field interceptors of the field, in the order of the array, followed by the resolver. `Context.resolve` called from `execute` runs the next element of the chain. The code of `execute` that follows the call runs after that element returns, so that the elements complete in the reverse order.
+3. A service interceptor applies to every field of the operation at every depth, including the fields of object types and every segment of a hierarchical resource path, unless it is annotated with `global: false`. A service interceptor annotated with `global: false` applies only to the field that is selected directly under the operation, and, for a hierarchical resource path, only to the first segment of the path.
+4. The field interceptors of a resource method apply to the field that the method resolves, wherever the field is selected. Field interceptors are configured on the `get` resource methods and `subscribe` resource methods of the root service and of service classes, and on remote methods.
+5. Interceptors apply to query fields, to mutation fields, and to each event of a subscription. They do not apply to the introspection fields `__schema`, `__type` and `__typename`.
+6. The resolver of a subscription (the `subscribe` resource method) is called once when the subscription starts and is not wrapped by interceptors. The chain of the root field runs once for each event, with the event as the result of the resolver.
+7. An `execute` method that returns without calling `Context.resolve` ends the chain: the interceptors after it and the resolver are not called, and the value that `execute` returns is the value of the field.
+8. The value that `execute` returns is validated against the type of the field before it is used. An `error`, or a `graphql:ErrorDetail`, is a failure of the field, handled in the same way as an error that the resolver returns. A value of another type fails the field with an error, as specified in rule 9. A value that matches is used as the value of the field.
+9. A value matches the type of the field when it follows these rules: `()` matches a nullable type only; a scalar type matches a value of the same scalar type; an enum type matches a `string`; a list type matches an array or a table; an object type matches a `map<anydata>` or a record; a union or interface type matches when it matches one of its possible types. Otherwise the field fails with an error whose message names the interceptor and the expected type. The message is _implementation-defined_.
+10. A failed field behaves as any failed field: when its type is nullable, the field is `null` in the response and an entry is added to `errors`, and when its type is non-null the null propagates to the parent as specified in [Errors](#9-errors).
+11. The behaviour of an `execute` method that calls `Context.resolve` more than once for the same field is _unspecified_.
+12. A panic in an `execute` method is not converted to a GraphQL error.
+13. The chain of a field that has a prefetch method starts when the prefetched value is resolved, not when the prefetch method is called. See [DataLoader](#16-dataloader).
 
-```ballerina
-service on new graphql:Listener(9090) {
-    resource function get profile() returns Profile {
-        return new ("Walter White", 50);
-    }
-}
+### 12.4. Compile-time validation
 
-service class Profile {
-    private final string name;
-    private final int age;
-
-    function init(string name, int age) {
-        self.name = name;
-        self.age = age;
-    }
-
-    resource function get name() returns string {
-        return self.name;
-    }
-
-    // Access the field inside a GraphQL object
-    resource function get age(graphql:Field 'field) returns int {
-        string fieldName = 'field.getName();
-        // ...
-        return self.age;
-    }
-}
-```
+| Code          | Condition                                                                                              |
+|---------------|--------------------------------------------------------------------------------------------------------|
+| `GRAPHQL_128` | A service class that includes `graphql:Interceptor` declares a resource method.                        |
+| `GRAPHQL_129` | A service class that includes `graphql:Interceptor` declares a remote method other than `execute`.     |
 
-### 10.3 Interceptors
+> **Note:** The Ballerina compiler, not the compiler plugin, rejects an interceptor class without an `execute` method, with an `execute` method of another signature, and an interceptor that is not `readonly` where an interceptor is configured. The plugin reports `GRAPHQL_128` and `GRAPHQL_129` only when the module has no other compilation error.
 
-The GraphQL interceptors can be used to execute a custom code before and after a resolver gets invoked.
+### 12.5. Errors
 
-#### 10.3.1 Interceptor Service Object
+| Condition                                          | Outcome                                                                                        |
+|----------------------------------------------------|------------------------------------------------------------------------------------------------|
+| `execute` returns an `error`                       | The field fails with the message of the error. The error is also logged by the service.        |
+| `execute` returns a value that does not match      | The field fails with an error, as specified in rules 8 and 9. The error is also logged.        |
+| `execute` panics                                   | Not handled by the library. See rule 12.                                                       |
 
-The interceptor service object is defined in the Ballerina GraphQL package. It includes a single remote method named execute that accepts [`Context`](#101-context-object) and [`Field`](#102-field-object) as the parameters. The return type of the method is a union of `anydata` and `error`.
+### 12.6. Interactions
 
-```ballerina
-public type Interceptor distinct service object {
-    isolated remote function execute(Context context, Field 'field) returns anydata|error;
-};
-```
+- A service interceptor runs before a field interceptor of the same field.
+- The server-side cache of a field is consulted by the innermost element of the chain, so the interceptors of a field run for every request, also when the cached value is returned. See [Caching](#17-caching).
+- Interceptors are applied to each event of a subscription, as specified in rule 6 and in [Subscriptions](#13-subscriptions).
 
-#### 10.3.2 Writing an Interceptor
+### 12.7. Example: Order of execution
 
-Interceptors can be defined as a readonly service class that infers the Interceptor object provided by the GraphQL package. A user-specific name can be used as the service class name.
+Rules illustrated: 2, 3.
 
 ```ballerina
-readonly service class InterceptorName {
-   *graphql:Interceptor;
-
-    isolated remote function execute(graphql:Context context, graphql:Field 'field) returns anydata|error {
-        // Do some work
-        var output = context.resolve('field);
-        // Do some work
-    }
+@graphql:ServiceConfig {interceptors: [new A(), new B()]}
+service /s on new graphql:Listener(9090) {
+    @graphql:ResourceConfig {interceptors: [new F1(), new F2()]}
+    resource function get hello() returns string { return "hi"; }
 }
 ```
 
-The Interceptor service class should have the implementation of the `execute()` remote method that infers from the interceptor service object. The code needed to be included in the interceptor should be kept inside the `execute()` method. Interceptors can not have any other `resource/remote` methods inside the interceptor. However, the users can define the general methods inside the interceptors.
+When each of `A`, `B`, `F1` and `F2` logs before and after it calls `context.resolve`, resolving `hello` logs: `A` before, `B` before, `F1` before, `F2` before, the resolver, `F2` after, `F1` after, `B` after, `A` after.
 
-#### 10.3.3 Execution
+### 12.8. Example: Short circuit
 
-When it comes to interceptor execution, it follows the `onion principle`. Each interceptor adds a layer before and after the actual resolver invocation. Therefore, the order of the interceptor array in the configuration will be important. In an Interceptor `execute()` method, all the code lines are placed before the `context.resolve()` will be executed before the resolver execution, and the code lines placed after the `context.resolve()` will be executed after the resolver execution. The [`context.resolve()`](#1013-resolving-field-value) method invokes the next interceptor.
+Rules illustrated: 7, 8, 9.
 
->**Note:** The inserting order of the interceptors into the array, will be the execution order of Interceptors. The interceptors are applied to each event in response stream of subscription resolvers.
-
-##### 10.3.3.1 Service Interceptors
-
-The service interceptors are applied to all the resolvers in the GraphQL service. A GraphQL service accepts a single service interceptor or an array of service interceptors, and it should be inserted as mentioned in the [Service Interceptor](#716-service-interceptors) section. The scope of the interceptor can be configured as defined in the [scope configuration](#731-scope-configuration) section.
-
-###### Example: GraphQL Service Interceptor
-
 ```ballerina
-import ballerina/graphql;
-import ballerina/log;
-
-readonly service class ServiceInterceptor {
+readonly service class Short {
     *graphql:Interceptor;
     isolated remote function execute(graphql:Context context, graphql:Field 'field) returns anydata|error {
-        log:printInfo(string `Service Interceptor execution!`);
-        var output = context.resolve('field);
-        log:printInfo("Connection closed!");
-        return output;
-    }
-}
-
-@graphql:ServiceConfig {
-    interceptors: [new ServiceInterceptor()]
-}
-service /graphql on new graphql:Listener(9000) {
-    resource function get name(int id) returns string {
-        log:printInfo("Resolver: name");
-        return "Ballerina";
+        return "short";
     }
 }
 ```
 
-Following is the output of the server when a request is processed:
+A service configured with `new Short()` returns `"short"` for a field of type `String!`, and the resolver is not called. The same interceptor returns `5` for a field of type `Int!` and this value is used, but returning `5` for a field of type `String!` fails the field with an error, and returning `()` for a field of type `String!` also fails the field.
 
-```shell
-1. Service Interceptor execution!
-3. Resolver: name
-5. Connection closed!
+## 13. Subscriptions
+
+### 13.1. Description
+
+A service that has `subscribe` resource methods serves subscription operations over WebSocket, using the `graphql-transport-ws` subprotocol. The service sends an event for each element of the stream that the resolver returns, and keeps the connection alive with `ping` and `pong` messages.
+
+### 13.2. Configuration
+
+| Field                                  | Type      | Default | Meaning                                                                                                                                                                                                                                                                  |
+|----------------------------------------|-----------|---------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `keepAlive.enabled` of `graphql:ServiceConfig`      | `boolean` | `true`  | `true` starts the server-side keep-alive of each connection when the connection is initialised. `false` sends no `ping` message; the service still answers the `ping` messages of the client.                                                                          |
+| `keepAlive.pingInterval`               | `decimal` | `15`    | Time in seconds that the keep-alive waits before it sends a `ping` message. The configuration is not validated. The behaviour for a value less than or equal to `0` is _unspecified_.                                                                                   |
+| `keepAlive.pongTimeout`                | `decimal` | `15`    | Time in seconds that the keep-alive waits for a `pong` message after a `ping` message. The configuration is not validated. The behaviour for a value less than or equal to `0` is _unspecified_.                                                                       |
+
+The number of consecutive `ping` messages that may stay unanswered before the connection is closed is `3`, and is not configurable.
+
+### 13.3. Connection and handshake
+
+1. When the schema of a service has a `Subscription` root type, attaching the service also attaches a WebSocket service to the same listener, at the same path as the HTTP service. The WebSocket listener is started and stopped together with the HTTP listener.
+2. A listener that is created from a port number uses HTTP/1.1 when it hosts a service with subscriptions, whatever `httpVersion` is configured, and logs a warning. When the listener is created from an `http:Listener` whose `httpVersion` is not `"1.0"` or `"1.1"`, attaching a service that has subscriptions returns a `graphql:Error`.
+3. An upgrade request without a `Sec-WebSocket-Protocol` header is rejected with status `400`.
+4. A request with a `Sec-WebSocket-Protocol` header is upgraded whatever the value of the header is. The `101` response includes `Sec-WebSocket-Protocol: graphql-transport-ws` when the client offered that subprotocol, and no `Sec-WebSocket-Protocol` header otherwise. The connection then uses the `graphql-transport-ws` message format.
+5. The service calls `contextInit` with the upgrade request. When `contextInit` fails, the upgrade is rejected as specified in [Context](#10-context).
+6. The service reads text frames that carry a JSON object with a `type` field. When it receives a frame that is not a text frame, a text frame that is not a JSON object, a message whose `type` is missing or is not one of `connection_init`, `ping`, `pong`, `subscribe` and `complete`, or a `subscribe` message without an `id` or without a `payload` with a string `query`, it closes the connection with status `1003` and a reason that starts with `Invalid format:`. The rest of the reason is _implementation-defined_.
+7. The `connection_init` message of the client may carry a `payload`. The service ignores the payload.
+
+### 13.4. Connection lifecycle
+
+1. On the first `connection_init` message, the service replies with a `connection_ack` message that has no payload, and starts the keep-alive when it is enabled.
+2. On a further `connection_init` message the service closes the connection with status `4429` and reason `Too many initialisation requests`.
+3. On a `subscribe` message that arrives before a `connection_init` message the service closes the connection with status `4401` and reason `Unauthorized`.
+4. The closing of a connection on which the client does not send `connection_init`, and the status and the reason of that closing, are _unspecified_.
+5. On a `ping` message of the client, in any state, the service replies with a `pong` message that has no payload. On a `pong` message of the client the service sends no reply.
+6. On a `complete` message the service stops the subscription with that `id`, and sends no message. A `complete` message with an `id` that is not registered is ignored.
+7. When the connection closes, whatever the cause is, the service stops the keep-alive and stops every subscription of the connection. The stream of a stopped subscription is closed when the service next observes that the subscription was stopped.
+8. A close frame from the client is answered with a close frame of status `1000`.
+
+### 13.5. Subscribe
+
+1. A `subscribe` message has an `id` and a `payload` with a `query`, and optionally an `operationName`, `variables` and `extensions`. Variables and the operation name select and parameterise the operation as for HTTP requests. See [Request processing](#7-request-processing).
+2. The `id` of a subscription is registered when the `subscribe` message is accepted, and stays registered until a `complete` message with that `id` arrives, the subscription completes, or the connection closes. A `subscribe` message with a registered `id` closes the connection with status `4409` and reason `Subscriber for <id> already exists`.
+3. A `query` that is empty after trimming is answered with an `error` message whose `payload` is `{"errors": [{"message": "An empty query is found"}]}`. The connection stays open.
+4. A document that fails parsing or validation is answered with an `error` message with the same `id`, whose `payload` is a JSON object with an `errors` array that holds the error details, as in the response of an HTTP request. The connection stays open.
+5. A subscription operation selects exactly one root field. A second root field, directly or through a fragment, and the introspection fields `__schema`, `__type` and `__typename` as the root field are validation errors. The messages are _implementation-defined_.
+6. The behaviour for a `subscribe` message whose selected operation is a query or a mutation is _unspecified_.
+7. The service calls the `subscribe` resource method once, with the arguments of the field, and then reads its stream. For each element the service executes the selection set of the field with the element as the value, applies the interceptors, and sends a `next` message with the `id` of the subscription and the response as `payload`: `{"data": {...}}`, with an `errors` array when a field failed.
+8. When the stream ends, the service sends a `complete` message with the `id` of the subscription and releases the `id`.
+9. When the `subscribe` resource method returns an `error`, the service sends an `error` message with the `id` of the subscription whose `payload` is a JSON array of error details with the message, the locations and the path. The subscription ends and its `id` is released.
+10. When the stream returns an `error` for an element, the service sends a `next` message whose `payload` has `data` set to `null` and an `errors` array that describes the error. The service then continues to read the stream.
+11. The events of one subscription are sent in the order of the stream. The events of different subscriptions of one connection are interleaved in an unspecified order.
+12. After each event, the service clears the DataLoader caches and the placeholders of the `Context`, and discards its errors.
+13. A `graphql:Context` and a `graphql:Field` parameter of the `subscribe` resource method receive the `Context` of the connection and the `Field` of the root field. See [Context](#10-context) and [Field](#11-field-object).
+14. A document with a subscription operation that is sent in an HTTP request does not call the `subscribe` resource method. The request is answered with an error response; its status and payload are _unspecified_. See [7.4.2](#742-behaviour) rule 6. (The release answers `200` with a `null` root field, see finding C11.)
+
+### 13.6. Keep-alive
+
+1. When the keep-alive is enabled, it starts when the service processes the first `connection_init` message, and it stops when the connection closes. A connection that has not sent `connection_init` receives no `ping` message.
+2. The keep-alive repeats the following steps for the connection. It waits `pingInterval` seconds. If a `pong` message arrived since the previous step began, it resets the count of unanswered pings and starts again. Otherwise it sends a `ping` message that has no payload, and waits at most `pongTimeout` seconds for a `pong` message. A `pong` message ends the wait at once and resets the count; the end of the wait without a `pong` message adds 1 to the count of unanswered pings.
+3. When the count of unanswered pings reaches `3`, the service closes the connection with status `4408`, reason `Request timeout` and a closing timeout of 5 seconds.
+4. Any `pong` message of the client counts, whether or not a `ping` message of the service is pending. A `ping` message of the client does not count.
+5. When the `ping` message cannot be sent because the connection is closing, the keep-alive ends without any other action.
+6. Each connection has its own keep-alive.
+
+### 13.7. Compile-time validation
+
+The diagnostics `GRAPHQL_124` and `GRAPHQL_125` for the path and the return type of a `subscribe` resource method are specified in [5.4. Compile-time validation](#54-compile-time-validation).
+
+The element type of the stream is validated as the return type of a field, as specified in [Schema generation](#5-schema-generation). A stream whose element type is only `error` is rejected, and a stream of streams is rejected.
+
+### 13.8. Errors
+
+| Condition                                                    | Outcome                                                                  |
+|--------------------------------------------------------------|--------------------------------------------------------------------------|
+| Message that does not follow the message format              | Connection closed with status `1003`.                                    |
+| `subscribe` before `connection_init`                         | Connection closed with status `4401`, reason `Unauthorized`.             |
+| `connection_init` sent twice                                 | Connection closed with status `4429`.                                    |
+| `subscribe` with a registered `id`                           | Connection closed with status `4409`.                                    |
+| Missing `pong` for 3 consecutive `ping` messages             | Connection closed with status `4408`, reason `Request timeout`.          |
+| Empty, unparsable or invalid document                        | `error` message with a `{"errors": [...]}` payload; connection stays open. |
+| `subscribe` resource method returns an `error`               | `error` message with an array payload; the subscription ends.            |
+| Stream returns an `error` element                            | `next` message with `data` `null` and `errors`; the subscription continues. |
+| Failure of `contextInit` during the upgrade                  | Upgrade rejected with status `400`.                                      |
+
+### 13.9. Interactions
+
+- The `Context` of the connection is created once, so attributes set by one subscription are visible to the other subscriptions of the same connection and are not visible on other connections. See [Context](#10-context).
+- The interceptors of the service apply to each event. See [Interceptors](#12-interceptors).
+- Stopping the listener with `gracefulStop` closes the open WebSocket connections without waiting for the subscriptions to complete, and closes the streams. The result of `immediateStop` on a listener that hosts a service with subscriptions is _unspecified_. See [Listener](#3-listener).
+- The GraphQL client uses the same subprotocol. See [Client](#21-client).
+
+### 13.10. Example: Message exchange
+
+Rules illustrated: 13.4/1, 13.5/7, 13.5/8, 13.4/3.
+
+For `resource function subscribe ticks(int n = 3) returns stream<int, error?>` that returns the stream `1`, `2`, ...:
+
+```text
+client -> {"type":"connection_init"}
+server -> {"type":"connection_ack"}
+client -> {"type":"subscribe","id":"1","payload":{"query":"subscription { ticks(n: 2) }"}}
+server -> {"type":"next","id":"1","payload":{"data":{"ticks":1}}}
+server -> {"type":"next","id":"1","payload":{"data":{"ticks":2}}}
+server -> {"type":"complete","id":"1"}
 ```
 
-##### 10.3.3.2 Field Interceptors
+A `subscribe` message that is sent before `connection_init` closes the connection with status `4401`.
 
-The field interceptors are applied to a specific resolver in the GraphQL service. A GraphQL resolver accepts a single field interceptor or an array of field interceptors, and it should be inserted as mentioned in the [Field Interceptor](#721-field-interceptors) section.
+### 13.11. Example: Keep-alive configuration
 
-###### Example: GraphQL Field Interceptor
+Rules illustrated: 13.6/2, 13.6/3.
 
 ```ballerina
-import ballerina/graphql;
-import ballerina/log;
-
-readonly service class FieldInterceptor {
-    *graphql:Interceptor;
-    isolated remote function execute(graphql:Context context, graphql:Field 'field) returns anydata|error {
-        log:printInfo(string `Field Interceptor execution!`);
-        var output = context.resolve('field);
-        log:printInfo("Connection closed!");
-        return output;
-    }
-}
-
-service /graphql on new graphql:Listener(9000) {
-    @graphql:ResourceConfig {
-        interceptors: new FieldInterceptor()
-    }
-    resource function get name(int id) returns string {
-        log:printInfo("Resolver: name");
-        return "Ballerina";
-    }
+@graphql:ServiceConfig {keepAlive: {pingInterval: 1, pongTimeout: 1}}
+service /s on new graphql:Listener(9090) {
+    // ...
 }
 ```
 
-Following is the output of the server when a request is processed:
+A client that never answers sends no `pong` message, so the service sends a `ping` message after 1, 3 and 5 seconds, and closes the connection with status `4408` after 6 seconds.
 
-```shell
-1. Field Interceptor execution!
-3. Resolver: name
-5. Connection closed!
-```
+## 14. File upload
 
-### 10.4 File Upload
+### 14.1. Description
 
-This section describes how file uploading in Ballerina GraphQL works.
+A mutation can receive uploaded files. The service reads the files from a `multipart/form-data` request, using the field names of the GraphQL multipart request specification, and passes them to the remote method as `graphql:Upload` values.
 
-#### 10.4.1 File Upload Protocol
+### 14.2. Behaviour
 
-The Ballerina GraphQL package uses the [GraphQL Multipart Request Specification](https://github.com/jaydenseric/graphql-multipart-request-spec) for file uploads.
+1. A POST request whose `Content-Type` contains `multipart/form-data` is processed as a multipart request. Other content types are processed as specified in [Request processing](#7-request-processing).
+2. The request consists of parts. A part whose `Content-Disposition` name is `operations` is the operations, a part named `map` is the map, and any other part is a file. The order of the parts is not significant.
+3. The operations part is a JSON object that has the members of a JSON request, and its `variables` member is a JSON object. Otherwise the request is rejected. A JSON array of operations is rejected.
+4. The map part is a non-empty JSON object. Each member names a file part by its key and has a non-empty array of strings, the paths, as its value. A path has the form `variables.<name>` for a variable whose value in the operations is `null`, or `variables.<name>.<index>` for an element of a variable whose value is an array, where the element is `null` and the zero-based `index` is less than the length of the array. A path of another form, for example a path into an input object, is rejected. Otherwise the request is rejected.
+5. The request must contain at least one file part. Files that no path of the map refers to are ignored.
+6. When the same file is mapped to more than one path, every variable receives the same `Upload` value, so that its `byteStream` is consumed once.
+7. When a request is rejected, the response has status `400` and a plain text body that holds a message. The messages are _implementation-defined_.
+8. When the request is accepted, each variable that a path refers to receives the `Upload` of the file, as a single value for `variables.<name>` and as an array of the files in index order for `variables.<name>.<index>`, and the operation is executed as the JSON request would be. The response is a normal GraphQL response.
+9. The `fileName` of an `Upload` is the filename of the part, or the empty string when the part has none.
+10. The `mimeType` of an `Upload` is the media type of the `Content-Type` of the part without parameters. A file part that has no `Content-Type` with a type and a subtype rejects the request.
+11. The `encoding` of an `Upload` is the value of the `Content-Encoding` header of the part when it has one, and otherwise the whole value of the `Content-Type` header of the part, including its parameters.
+12. The `byteStream` of an `Upload` delivers the content of the file as `byte[]` chunks and can be read once.
+13. The type `graphql:Upload` is a scalar named `Upload` in the schema. A remote method receives uploads through a parameter of type `graphql:Upload` or `graphql:Upload[]`. A parameter of type `graphql:Upload?`, `graphql:Upload[]?` or `graphql:Upload?[]` does not receive the uploaded files, and its behaviour is _unspecified_.
+14. A `graphql:Upload` parameter is not allowed in a resource method, nor in a field of an input object, nor in a multidimensional array.
+15. When an `Upload` variable is supplied in a request that is not multipart, the variable cannot be converted and the field fails with an error.
 
-Following are the required, ordered fields that must be present in a multipart request to upload a file to a Ballerina GraphQL API that supports file uploads.
+### 14.3. Compile-time validation
 
-##### 10.4.1.1 The `operations` Field
+| Code          | Condition                                                                |
+|---------------|--------------------------------------------------------------------------|
+| `GRAPHQL_119` | A resource method has a parameter of type `graphql:Upload`.              |
+| `GRAPHQL_120` | A method has a `graphql:Upload` parameter of a multidimensional array type. |
 
-This field contains the `JSON-encoded` body of standard GraphQL POST requests where all the variable values storing files must be `null`.
+A `graphql:Upload` field in an input object is reported with `GRAPHQL_103`, as an invalid input parameter type.
 
-##### 10.4.1.2 The `map` Field
+### 14.4. Errors
 
-This field contains the `JSON-encoded` map of the path(s) of where the file(s) occurred in the GraphQL document provided in the `operations` field. Each variable must be mapped to a unique key.
+| Condition                                                                                          | Outcome                                          |
+|----------------------------------------------------------------------------------------------------|--------------------------------------------------|
+| `operations` missing, not JSON, not an object, or without an object `variables`                    | Status `400`, plain text message.                |
+| `map` missing, not JSON, not an object, empty, with a value that is not a non-empty array of strings | Status `400`, plain text message.                |
+| A key of `map` that names no file part, or a path that does not follow rule 4                      | Status `400`, plain text message.                |
+| No file part, or a file part without a media type                                                  | Status `400`, plain text message.                |
+| A part that cannot be read                                                                         | Status `400`, plain text message.                |
+| An `Upload` variable in a request that is not multipart                                            | Status `200`; the field fails with an error.     |
 
-##### 10.4.1.3 File Fields
+### 14.5. Interactions
 
-The path for each file that needs to be uploaded should be provided separately. The file path should be mapped to the corresponding key in the `map` field.
+- The multipart request passes through `contextInit` and the authentication of the service as any other request. See [Context](#10-context).
+- The size limits of the listener apply to the request. See [Listener](#3-listener).
+- File upload is not available in subscriptions.
 
-###### Example: Single File Upload Request
+### 14.6. Example: Single file upload
+
+Rules illustrated: 2, 4, 8, 11.
 
 ```shell
 curl localhost:9090/graphql \
-    -F operations='{ "query": "mutation($file: Upload!) { fileUpload(file: $file) { link } }", "variables": { "file": null } }' \
-    -F map='{ "0": ["variables.file"] }' \
-    -F 0=@file1.png
+    -F operations='{"query":"mutation($file: Upload!){ one(file:$file) }","variables":{"file":null}}' \
+    -F map='{"0":["variables.file"]}' \
+    -F 0=@file1.txt
 ```
 
-###### Example: Multiple File Upload Request
+The remote method `one(graphql:Upload file)` receives `fileName` `file1.txt`, `mimeType` `text/plain`, `encoding` `text/plain` and the content of the file.
 
-```shell
-curl localhost:9090/graphql \
-    -F operations='{ "query": "mutation($file: [Upload!]) { filesUpload(file: $file) { link } }", "variables": { "file": [null, null] } }' \
-    -F map='{ "0": ["variables.file.0"], "1": ["variables.file.1"]}' \
-    -F 0=@file1.png
-    -F 1=@file2.png
-```
+### 14.7. Example: Rejected path
 
-##### 10.4.2 The `graphql:Upload` Type
+Rules illustrated: 4, 7.
 
-The `graphql:Upload` type is used to provide information on the uploaded file. The `graphql:Upload` type is a record type with the following fields.
+The map `{"0":["variables.file.0"]}` for a variable `file` whose value is `null` rejects the request with status `400`, because the variable is not an array.
 
-###### 10.4.2.1 The `fileName` Field
+## 15. Federation
 
-This field contains the name of the file that is being uploaded. The type of field is `string``.
+### 15.1. Subgraph service
 
-###### 10.4.2.2 The `mimeType` Field
+#### 15.1.1. Description
 
-This field contains the mime type of the file being uploaded. The type of field is a `string`.
+A service annotated with `@subgraph:Subgraph` is a federation 2 subgraph. The annotation adds the subgraph schema additions, the `_service` field and, when the module declares entities, the `_entities` field to the schema of the service. The annotation and the other symbols of this section are provided by the `graphql.subgraph` submodule.
 
-###### 10.4.2.3 The `encoding` Field
+#### 15.1.2. Behaviour
 
-This field contains the encoding used to serialize the file. The type of field is a `string`.
+1. A service is a subgraph if and only if `@subgraph:Subgraph` is attached to its service declaration or to its service object constructor. The annotation takes no value.
+2. The schema of a subgraph contains, in addition to the types of the service: the field `_service: _Service!` on `Query`; the object type `_Service` with the field `sdl: String!`; the scalars `_Any`, `FieldSet` and `link__Import`; the enum `link__Purpose` with the values `EXECUTION` and `SECURITY`; and the directives `@key` and `@link`. The constant `subgraph:ANY` holds the name `_Any` of the scalar.
+3. When at least one entity ([15.2.](#152-entities)) exists, the schema also contains the field `_entities(representations: [_Any!]!): [_Entity]!` on `Query` and the union `_Entity`, whose members are the entity types. When no entity exists, the schema contains neither, and a document that selects `_entities` is rejected by validation as selecting an unknown field.
+4. The additions are part of the schema returned by introspection, like the other types and fields of the service.
+5. A service that is not annotated with `@subgraph:Subgraph` contains none of the additions, even if the module declares entities.
+6. `@subgraph:Subgraph` can be combined with `@graphql:ServiceConfig` on the same service declaration, in any order. The same holds for a service object constructor.
+7. The `_service` field is specified in [15.4.](#154-service-sdl) and the `_entities` field in [15.3.](#153-entity-resolution).
 
-###### 10.4.2.4 The `byteStream` Field
+#### 15.1.3. Compile-time validation
 
-This field contains the serialized byte stream for the uploaded file. The type of the field is `stream<byte[], io:Error?>`.
+The following checks apply to every GraphQL service, whether or not it is annotated with `@subgraph:Subgraph`.
 
-#### 10.4.3 File Upload Service
+| Diagnostic | Condition |
+|---|---|
+| `GRAPHQL_133` | A remote method is named `_entities` or `_service`. |
+| `GRAPHQL_134` | A root resource method has the path `_entities` or `_service`. |
+| `GRAPHQL_135` | A field returns a type, or a type reachable from the field, named `_Any`, `FieldSet`, `link__Import`, `link__Purpose` or `_Service`, where the type is an enum, a record, a service class or a service object type. |
+| `GRAPHQL_136` | An input parameter has a type, or a type reachable from the parameter, named `_Any`, `FieldSet`, `link__Import`, `link__Purpose` or `_Service`, where the type is an enum or a record. |
+| `GRAPHQL_137` | The compiler plugin cannot add the `_entities` resolver to a subgraph service. |
+| `GRAPHQL_138` | The compiler plugin cannot add the `_service` resolver to a subgraph service. |
 
-A Ballerina GraphQL service can have `remote` methods that let clients upload files. To upload a file, the [`graphql:Upload`](#1042-the-graphqlupload-type) type can be used as an input of the `remote` method.
+#### 15.1.4. Errors
 
-##### 10.4.3.1 File Upload Resolver
+| Condition | Result |
+|---|---|
+| A document selects `_entities` on a subgraph without entities | Validation error: the field is unknown. |
+| The service defines a field or type with a reserved name | Compile-time error ([15.1.3.](#1513-compile-time-validation)). |
 
-Uploading a file is considered a `Mutation` operation in GraphQL. Therefore, only `remote` methods can be used for uploading files.
+#### 15.1.5. Interactions
 
-###### Example: File Upload Resolver
+- A subgraph is attached to a listener, started, detached and configured like any other service ([section 3](#3-listener), [section 4](#4-service)).
+- `_service` and `_entities` are resolved like other Query fields, so the service interceptors run for them and for the fields selected below them ([section 12](#12-interceptors)).
+
+#### 15.1.6. Example: Subgraph service
+
+The service exposes the `hello` field and, because `Product` is an entity, the `_entities` field. It illustrates rules 1 to 3 of [15.1.2.](#1512-behaviour).
 
 ```ballerina
-service on new graphql:Listener(9090) {
-    remote function fileUpload(graphql:Upload fileUpload) returns boolean {
-        string fileName = fileUpload.fileName;
-        string mimeType = fileUpload.mimeType;
-        string encoding = fileUpload.encoding;
-        stream<byte[], io:Error?> byteStream = fileUpload.byteStream;
-
-        // ...
-    }
-}
-```
-
-###### Example: Multiple File Upload Resolver
-
-```ballerina
-service on new graphql:Listener(9090) {
-    remote function fileUpload(graphql:Upload[] fileUploads) returns boolean {
-        foreach graphql:Upload fileUpload in fileUploads {
-            string fileName = fileUpload.fileName;
-            string mimeType = fileUpload.mimeType;
-            string encoding = fileUpload.encoding;
-            stream<byte[], io:Error?> byteStream = fileUpload.byteStream;
-
-            // ...
-        }
-    }
-}
-```
-
-### 10.5. Federation
-
-#### 10.5.1 Federated Subgraph
-
-The Ballerina GraphQL module provides the capability to expose a `graphql:Service` as a [federation2 subgraph](https://www.apollographql.com/docs/federation/subgraph-spec). To convert a Ballerina GraphQL service into a federation2 subgraph, the `graphql.subgraph` submodule must be imported.
-
-```ballerina
+import ballerina/graphql;
 import ballerina/graphql.subgraph;
-```
 
->**Note:** The current implementation of the subgraph only supports dynamic schema composition through introspection.
-
-##### 10.5.1.1 The `@subgraph:Subgraph` Annotation
-
-To make a Ballerina GraphQL service a federation2 subgraph, it should be annotated with `@subgraph:Subgraph`. This annotation adds all the subgraph schema additions to the GraphQL schema as described in the [subgraph specification](https://www.apollographql.com/docs/federation/subgraph-spec/#subgraph-schema-additions). Moreover, this annotation automatically adds resolvers for the `_entities` and `_service` root Query fields.
-
-###### Example: Federated Subgraph
-
-```ballerina
-@subgraph:Subgraph
-service on new graphql:Listener(9090) {
-    // ...
-}
-```
-
-##### 10.5.1.2 The `@subgraph:Entity` Annotation
-
-In a federated graph, an entity is an object type that can resolve its fields across multiple subgraphs. Each subgraph can contribute different fields to the entity and is responsible for resolving only the fields that it contributes. The `@subgraph:Entity` designates an object type as an entity in Ballerina. The following type definition describes the shape of the `@subgraph:Entity` annotation.
-
-```ballerina
-# Describes the shape of the `subgraph:Entity` annotation
-# + key - GraphQL fields and subfields that contribute to the entity's primary key/keys
-# + resolveReference - Function pointer to resolve the entity
-public type FederatedEntity record {|
-    string|string[] key;
-    ReferenceResolver? resolveReference;
-|};
-
-# The annotation to designate a GraphQL object type as a federated entity.
-public annotation FederatedEntity Entity on class, type;
-```
-
-To fully define an entity within a Ballerina GraphQL subgraph, you must:
-
-1. Assign the `@subgraph:Entity` annotation to an object type.
-2. Define the `key` field of the annotation to be the fields and subfields that contribute to the entity's primary key/keys.
-3. Define the `resolveReference` field of the annotation to be a function pointer to resolve the entity. If this field is set to `nil`, it indicates to the graph router that this subgraph does not define a reference resolver for this entity. For more details, see [ReferenceResolver](#10513-the-subgraphreferenceresolver-function-type).
-
->**Note:** In order to be recognized as subgraph entities, GraphQL object types marked with `@subgraph:Entity` must be defined within the same Ballerina module as the GraphQL service.
-
-###### Example: Federated Entity Definition and Corresponding GraphQL Schema
-
-<table>
-  <tr>
-    <th>Example</th>
-        <th>Ballerina definition</th>
-        <th>GraphQL schema</th>
-  </tr>
-  <tr>
-    <td>Simple key</td>
-    <td>
-    <pre lang='ballerina'>
-
-```ballerina
 @subgraph:Entity {
     key: "id",
     resolveReference: resolveProduct
@@ -3710,1100 +2127,1407 @@ To fully define an entity within a Ballerina GraphQL subgraph, you must:
 type Product record {
     string id;
     string name;
-    int price;
 };
-```
-</pre>
-    </td>
-    <td>
-<pre lang='graphql'>
 
-```graphql
-type Product @key(fields: "id") {
-    id: String!
-    name: String!
-    price: Int!
+isolated function resolveProduct(subgraph:Representation representation) returns Product|error? {
+    return {id: check representation["id"].ensureType(), name: "Widget"};
+}
+
+@subgraph:Subgraph
+service /products on new graphql:Listener(9090) {
+    resource function get hello() returns string => "hello";
 }
 ```
-</pre>
-    </td>
-  </tr>
-  <tr>
-    <td>Multiple keys</td>
-    <td>
-    <pre lang='ballerina'>
 
-```ballerina
-@subgraph:Entity {
-    key: ["id", "sku"],
-    resolveReference: resolveProduct
-}
-type Product record {
-    string id;
-    string sku;
-    string name;
-    int price;
-};
-```
-</pre>
-    </td>
-    <td>
-    <pre lang='graphql'>
+### 15.2. Entities
 
-```graphql
-type Product @key(fields: "id") @key(fields: "sku") {
-    id: String!
-    sku: String!
-    name: String!
-    price: Int!
-}
-```
-</pre>
-    </td>
-  </tr>
-  <tr>
-    <td>Compound key</td>
-    <td>
-    <pre lang='ballerina'>
+#### 15.2.1. Description
+
+An entity is an object type that the router can resolve across subgraphs from a representation containing its key. The `@subgraph:Entity` annotation designates a record type or a service class as an entity.
+
+#### 15.2.2. Configuration
+
+The annotation `@subgraph:Entity` attaches to a type definition or a service class and has the value type `subgraph:FederatedEntity`.
+
+| Field | Type | Default | Meaning |
+|---|---|---|---|
+| `key` | `string\|string[]` | Required | The key fields of the entity. Each string becomes the `fields` argument of one `@key` directive of the entity type. A single string produces one directive, and an array produces one directive per element, in the order given. |
+| `resolveReference` | `subgraph:ReferenceResolver?` | `()` | The function that resolves the entity from a representation ([15.3.](#153-entity-resolution)). `()` or an omitted field marks the entity as not resolvable in this subgraph. |
+
+#### 15.2.3. Behaviour
+
+1. A record type definition or a service class that carries `@subgraph:Entity` is an entity of every subgraph service declared in the same module. An annotated type declared in another module is not an entity of the service. The annotation on any other kind of type has no effect.
+2. The entity type appears in the schema as an object type with its fields generated like those of any object type, and carries one `@key(fields: "<key>")` directive for each element of `key`.
+3. The `key` string is used as the `fields` argument without parsing or checking it against the fields of the type. For example, the key `"id organization { id }"` is emitted as is.
+4. If `resolveReference` is the nil literal `()` or is not given, each `@key` directive of the entity carries `resolvable: false`. Otherwise the directives carry no `resolvable` argument.
+5. An element of `key` that is not a string literal produces no `@key` directive. A `key` field that is neither a string literal nor an array of string literals produces no directive for the entity.
+6. The order of the entity types in the schema, in the `_Entity` union and in the SDL is _unspecified_.
+
+#### 15.2.4. Compile-time validation
+
+| Diagnostic | Condition |
+|---|---|
+| `GRAPHQL_203` | The annotation value contains a spread field or another field that is not a `name: value` pair. The warning asks for key-value pairs. |
+| `GRAPHQL_204` | The value of `key`, or an element of it, is not a string literal. The warning asks for a string literal or an array of string literals. |
+
+#### 15.2.5. Interactions
+
+- An entity is also an ordinary object type: it can be returned by fields of the service.
+- An annotated type is an entity only in the services of its own module, so each module with a subgraph service declares its own entities.
+
+#### 15.2.6. Example: Key directives
+
+The entity `Multi` has two key strings and no reference resolver, so each `@key` directive is not resolvable (rules 2 and 4 of [15.2.3.](#1523-behaviour)).
 
 ```ballerina
 @subgraph:Entity {
-    key: "id organization { id }",
-    resolveReference: resolveUser
-}
-type User record {
-    string id;
-    Organization organization;
-}
-```
-</pre>
-    </td>
-    <td>
-    <pre lang='graphql'>
-
-```graphql
-type User @key(fields: "id organization { id }") {
-    id: String!
-    organization: Organization!
-}
-```
-</pre>
-    </td>
-  </tr>
-  <tr>
-    <td>Non resolvable</td>
-    <td>
-    <pre lang='ballerina'>
-
-```ballerina
-@subgraph:Entity {
-    key: "id"
+    key: ["a", "b"],
     resolveReference: ()
 }
-type Product record {
-  id: String!
-}
+type Multi record {
+    string a;
+    string b;
+};
 ```
-</pre>
-    </td>
-    <td>
-    <pre lang='graphql'>
+
+The SDL of the type is the following.
 
 ```graphql
-type Product @key(fields: "id", resolvable: false) {
-    id: ID!
-}
-```
-</pre>
-    </td>
-  </tr>
-</table>
-
-##### 10.5.1.3 The `subgraph:ReferenceResolver` Function Type
-
-A reference resolver is a function that resolves an entity of a specific type using its primary key. When the router requires a particular entity to be resolved, it invokes the corresponding entity's reference resolver. Following is the type definition of a reference resolver defined in `graphql.subgraph` module.
-
-```ballerina
-public type ReferenceResolver isolated function (subgraph:Representation representation)
-returns map<any>|service object {}|error?;
-```
-
-Here, `subgraph:Representation` is a type definition of the entity representation outlined in the federation specification, which includes the GraphQL `__typename` field of the entity being resolved and its primary key.
-
-###### Example: A Product Entity Defined with Its Resolver
-
-```ballerina
-isolated function resolveProduct(subgraph:Representation representation) returns Product|error? {
-    string id = check representation["id"].ensureType(); // obtain the primary key of the entity
-    return findProduct(id);
-}
-
-@subgraph:Entity {
-    key: "id", // primary key of the entity
-    resolveReference: resolveProduct
-}
-type Product record {
-    string id;
-    string name;
-    int price;
-};
-```
-
->**Note:** If the reference resolver returns an entity of a different type than the entity being resolved, a runtime error will be returned to the router. For example, if the resolver returns a `User` for a `Product` entity, a runtime error will occur.
-
-### 10.6 DataLoader
-
-The Ballerina GraphQL module allows efficient batching of data retrieval from datasources and enables caching of fetched data using the `graphql.dataloader` submodule.
-
-#### 10.6.1 DataLoader API
-
-The `graphql.dataloader` submodule provides the `DataLoader` object, which is used to batch and cache data requests from a data source. The `DataLoader` object type has the following public methods/APIs.
-
-##### 10.6.1.1 The `add` method
-
-This method takes an `anydata` parameter called the `key`, which is used to identify the data to be loaded. This method collects and stores the `key` to dispatch a batch operation at a later time. It does not return any values. The following is the method definition of this method.
-
-```ballerina
-public isolated function add(anydata key);
-```
-
-##### 10.6.1.2 The `get` method
-
-This method takes a `key` parameter and retrieves the result for the provided `key`. It performs data binding by examining the type of the assigned variable. In case of failure to retrieve the result or perform data binding, the method returns an error. The following is the method definition of this method.
-
-```ballerina
-public isolated function get(anydata key, typedesc<anydata> 'type = <>) returns 'type|error;
-```
-
-##### 10.6.1.3 The `dispatch` method
-
-This method does not take any parameters and does not return any values. This method is invoked by the GraphQL Engine to dispatch a user-defined batch load function for all the collected keys. For more information about the batch load function, refer to the [BatchLoadFunction](#106211-the-batchloadfunction) section. The following is the method definition of the `dispatch` method.
-
-```ballerina
-public isolated function dispatch();
-```
-
-##### 10.6.1.4 The `clearAll` method
-
-This method does not take any parameters and does not return any values. The purpose of this method is to clear all the collected keys and cached values from the DataLoader cache. The following is the method definition of this method.
-
-```ballerina
-public isolated function clearAll();
-```
-
-#### 10.6.2 The DefaultDataLoader
-
-The `DefaultDataLoader` is a built-in implementation of the `DataLoader` object available via the `graphql.dataloader` submodule. Users can use this implementation to batch and cache data-loading operations.
-
-##### 10.6.2.1 The `init` Method
-
-The `init` method of the `DefaultDataLoader` object takes a function pointer of type `BatchLoadFunction`. The following is the method definition of the `init` method.
-
-```ballerina
-public isolated function init(BatchLoadFunction loadFunction);
-```
-
-###### Example: Initializing a DefaultDataLoader
-
-```ballerina
-dataloader:DefaultDataLoader bookLoader = new (batchBooksForAuthors);
-```
-
-##### 10.6.2.1.1 The BatchLoadFunction
-
-The batch load function is responsible for retrieving data based on an array of keys and returning an array of corresponding results or an `error` if the operation fails. The following is the type definition of the batch load function.
-
-```ballerina
-public type BatchLoadFunction isolated function (readonly anydata[] keys) returns anydata[]|error;
-```
-
-When implementing a batch load function, it is important to ensure that the function returns an array of results that match the length of the keys array provided as input. **If the lengths do not match, the DataLoader will return an error when the `get` method is called**.
-
-###### Example: Writing a Batch Load Function
-
-```ballerina
-isolated function batchBooksForAuthors(readonly & anydata[] ids) returns Book[][]|error {
-    final readonly & int[] authorIds = <readonly & int[]>ids;
-    // Logic to retrieve books from the data source for the given author ids
-    // Book[][] books = ...
-    return books;
-};
-```
-
-#### 10.6.3 Engaging DataLoaders
-
-To engage a DataLoader with a GraphQL service, follow the steps discussed in the below sections.
-
-##### 10.6.3.1 Import `graphql.dataloader` Submodule
-
-To engage the dataloader with a GraphQL service, the `graphql.dataloader` submodule must be imported. This submodule provides the `DataLoader` object, which is used to batch and cache data-loading operations.
-
-###### Example: Importing `graphql.dataloader` Submodule
-
-```ballerina
-import graphql.dataloader;
-```
-
-##### 10.6.3.2 Register DataLoaders to Context via ContextInit Function
-
-Users should register the `DataLoader` objects via the `graphql:ContextInit` function. The `DataLoader` objects are meant to be used per request. Therefore, the `graphql:ContextInit` function is the ideal place to register the `DataLoader` objects. By registering the `DataLoader` objects to the `graphql:Context` object, these objects become accessible to all resolver functions of the GraphQL service.
-
-###### Example: Registering DataLoaders to Context via ContextInit Function
-
-```ballerina
-@graphql:ServiceConfig {
-    contextInit: isolated function (http:RequestContext requestContext, http:Request request) returns graphql:Context {
-        graphql:Context context = new;
-        context.registerDataLoader("bookLoader", new dataloader:DefaultDataLoader(batchBooks));
-        return context;
-    }
-}
-service on new graphql:Listener(9090) {
-    // ...
+type Multi @key(fields: "a", resolvable: false) @key(fields: "b", resolvable: false) {
+  a: String!
+  b: String!
 }
 ```
 
-##### 10.6.3.3 Define the Corresponding `prefetch` Method
+### 15.3. Entity resolution
 
-To engage the DataLoader with a GraphQL field (let's assume the field name is `foo`), define a corresponding _prefetch_ method named `preFoo` in the service, where `Foo` represents the Pascal-cased name of the GraphQL field. The `preFoo` method can include some or all of the parameters from the GraphQL field and must include the `graphql:Context` parameter. Adding the parameters of the GraphQL `foo` field to the `preFoo` method is optional. However, if these parameters are added, the GraphQL Engine will make the same parameter values of the GraphQL field available to the `preFoo` method.
+#### 15.3.1. Description
 
-The GraphQL Engine guarantees the execution of the `preFoo` method before the `foo` method. By default, the GraphQL engine searches for a method named `preFoo` in the service class before executing the `foo` method. If the method name is different, the user can override the prefetch method name using the [`prefetchMethodName`](#722-prefetch-method-name-configurations) configuration of the `@graphql:ResourceConfig` annotation.
+The `_entities` field resolves a list of representations into entities by calling the reference resolver of the entity that each representation names.
 
-The user is responsible for implementing the logic to collect the keys of the data to be loaded into the `DataLoader` in the `preFoo` method. Subsequently, the user can implement the logic to retrieve the data from the `DataLoader` within the `foo` method.
+#### 15.3.2. Behaviour
 
->**Note:** If there are multiple `resource`/`remote` methods with the same name in a GraphQL service, such as `bar`, and there exists a prefetch method named `preBar`, the GraphQL Engine will execute the `preBar` method prior to executing each `bar` method. Users can modify this behavior by utilizing the `prefetchMethodName` configuration within the `@graphql:ResourceConfig` annotation.
+1. Each element of the `representations` argument MUST be an input object that has a `__typename` field. A `null` element, a non-object element, or an object without `__typename` is rejected by request validation, and the field is not executed.
+2. The result list has one element for each representation, in the order of the representations. An empty list of representations gives an empty list.
+3. The representations are processed in order. For the representation `r` the engine applies the first matching step:
+    1. If `r.__typename` is not the name of an entity of the service, the element is `null` with the error `No entities found for {__typename: '<name>'}`.
+    2. If the entity has no reference resolver, the element is `null` with the error `No resolvers defined for '<name>' entity`.
+    3. Otherwise the engine calls the reference resolver with `r` as a `subgraph:Representation`. Besides `__typename`, the record holds the other fields of `r` unchanged.
+4. If the reference resolver returns an `error`, the element is `null` and the error is reported for the element.
+5. If the reference resolver returns `()`, the element is `null` and no error is reported.
+6. A value returned by the reference resolver is accepted only if it is a value of the entity type. Otherwise the element is `null` with the error `Incorrect return type specified for the '<name>' entity reference resolver.` For an entity that is a record type, a `map<any>` value that is not itself of that record type is not accepted.
+7. A failure of one element does not affect the other elements: every failure adds one error with the path `["_entities", <index>]`, and the elements that succeeded are returned.
+8. The selection of `_entities` is resolved on the returned entities like on any object value. A selection can use fragments on the entity types, and `__typename`.
+9. A panic raised by a reference resolver is not converted to an error of its element.
+10. The behaviour for a representation whose `__typename` is not a string is _unspecified_.
+11. The error messages are not contractual: the message texts in rule 3 and rule 6 are _implementation-defined_.
 
-###### Example: Defining the Corresponding `prefetch` Method
+#### 15.3.3. Errors
 
-```ballerina
-distinct service class Author {
-    function preBooks(graphql:Context ctx) {
-        // ...
-    }
+| Condition | Result |
+|---|---|
+| Invalid representation (rule 1) | Request validation error. The response has the status `400`, and `data` is absent. |
+| Unknown entity, entity without resolver, resolver returned an error, resolver returned a value of another type | An error in `errors` with the path `["_entities", <index>]` and a `null` element. |
+| Resolver returned `()` | A `null` element without error. |
 
-    resource function get books(graphql:Context ctx) returns Book[] {
-        // ...
-    }
-}
-```
+Every error that the engine reports for an element is also logged ([section 20.4.](#204-logging)).
 
-###### Example: Overriding the Default `prefetch` Method Name
+#### 15.3.4. Example: Resolving representations
 
-```ballerina
-distinct service class Author {
-    function addBooks(graphql:Context ctx) {
-        // ...
-    }
-
-    @graphql:ResourceConfig {
-        prefetchMethodName: "addBooks"
-    }
-    resource function get books(graphql:Context ctx) returns Book[] {
-        // ...
-    }
-}
-```
-
-Bringing everything together, the subsequent examples demonstrate how to engage a DataLoader with a GraphQL service.
-
-###### Example: Utilizing a DataLoader in a GraphQL Service
-
-```ballerina
-import ballerina/graphql;
-import ballerina/graphql.dataloader;
-import ballerina/http;
-
-@graphql:ServiceConfig {
-    contextInit: isolated function (http:RequestContext requestContext, http:Request request) returns graphql:Context {
-        graphql:Context context = new;
-        context.registerDataLoader("bookLoader", new dataloader:DefaultDataLoader(batchBooksForAuthors));
-        return context;
-    }
-}
-service on new graphql:Listener(9090) {
-    resource function get authors() returns Author[] {
-        return getAllAuthors();
-    }
-}
-
-distinct service class Author {
-    private final int authorId;
-
-    function init(int authorId) {
-       self.authorId = authorId;
-    }
-
-    resource function get preBooks(graphql:Context ctx) {
-        dataloader:DataLoader bookLoader = ctx.getDataLoader("bookLoader");
-        // Load author id to the DataLoader
-        bookLoader.add(self.authorId);
-    }
-
-    resource function get books(graphql:Context ctx) returns Book[] {
-        dataloader:DataLoader bookLoader = ctx.getDataLoader("bookLoader");
-        // Obtain the books from the DataLoader by passing the author id
-        Book[] books = bookLoader.get(self.authorId);
-        return books;
-    }
-}
-
-isolated function batchBooksForAuthors(readonly & anydata[] ids) returns Book[][]|error {
-    final readonly & int[] authorIds = <readonly & int[]>ids;
-    // Logic to retrieve books from the data source for the given author ids
-    // Book[][] books = ...
-    return books;
-};
-```
-
-In the given example, both the `books` resource function and the `preBooks` function receive the `graphql:Context` parameter, which grants access to the `DataLoader` objects. By using the `ctx.getDataLoader("bookLoader")` syntax, the specific `DataLoader` object associated with the unique identifier "bookLoader" can be obtained and assigned to the `bookLoader` variable.
-
-###### Example: Utilizing Multiple DataLoaders in a GraphQL Service
-
-```ballerina
-import ballerina/graphql;
-import ballerina/graphql.dataloader;
-import ballerina/http;
-
-@graphql:ServiceConfig {
-    contextInit: isolated function (http:RequestContext requestContext, http:Request request) returns graphql:Context {
-        graphql:Context context = new;
-        context.registerDataLoader("postsLoader", new dataloader:DefaultDataLoader(postsLoaderFunction));
-        context.registerDataLoader("rePostsLoader", new dataloader:DefaultDataLoader(rePostsLoaderFunction));
-        context.registerDataLoader("followersLoader", new dataloader:DefaultDataLoader(followersLoaderFunction));
-        return context;
-    }
-}
-service on new graphql:Listener(9090) {
-    resource function get users() returns User[] {
-        return getAllUsers();
-    }
-}
-
-isolated distinct service class User {
-    private final int userId;
-
-    isolated function init(int userId) {
-        self.userId = userId;
-    }
-
-    isolated resource function get prePosts(graphql:Context ctx) {
-        dataloader:DataLoader postsLoader = ctx.getDataLoader("postsLoader");
-        postsLoader.add(self.userId);
-
-        dataloader:DataLoader rePostsLoader = ctx.getDataLoader("rePostsLoader");
-        rePostsLoader.add(self.userId);
-    }
-
-    isolated resource function get posts(graphql:Context ctx) returns Post[]|error {
-        dataloader:DataLoader postsLoader = ctx.getDataLoader("postsLoader");
-        Post[] posts = check postsLoader.get(self.userId);
-
-        dataloader:DataLoader rePostsLoader = ctx.getDataLoader("rePostsLoader");
-        Post[] rePosts = check rePostsLoader.get(self.userId);
-
-        return [...posts, ...rePosts];
-    }
-
-    isolated resource function get preFollowers(graphql:Context ctx) {
-        dataloader:DataLoader followersLoader = ctx.getDataLoader("followersLoader");
-        followersLoader.add(self.userId);
-    }
-
-    isolated resource function get followers(graphql:Context ctx) returns Follower[]|error {
-        dataloader:DataLoader followersLoader = ctx.getDataLoader("followersLoader");
-        return check followersLoader.get(self.userId);
-    }
-}
-
-isolated function postsLoaderFunction(readonly & anydata[] ids) returns Post[][]|error {
-    final readonly & int[] keys = <readonly & int[]>ids;
-    // Logic to retrieve posts from the data source for the given user ids
-    // Post[][] posts = ...
-    return posts;
-};
-
-isolated function rePostsLoaderFunction(readonly & anydata[] ids) returns Post[][]|error {
-    final readonly & int[] keys = <readonly & int[]>ids;
-    // Logic to retrieve re posted items from the data source for the given user ids
-    // Post[][] rePosts = ...
-    return rePosts;
-};
-
-isolated function followersLoaderFunction(readonly & anydata[] ids) returns Follower[][]|error {
-    final readonly & int[] keys = <readonly & int[]>ids;
-    // Logic to retrieve followers from the data source for the given user ids
-    // Follower[][] followers = ...
-    return followers;
-};
-```
-
-The above example utilizes three DataLoader instances: `postsLoader`, `rePostsLoader`, and `followersLoader`. These DataLoaders are associated with the batch load functions `postsLoaderFunction`, `rePostsLoaderFunction`, and `followersLoaderFunction`. The 'post' field in the example utilizes the `postsLoader` and `rePostsLoader` DataLoaders, while the 'followers' field utilizes the `followersLoader` DataLoader. This demonstrates how different fields can utilize specific DataLoaders to efficiently load and retrieve related data in GraphQL resolvers.
-
-### 10.7 Caching
-
-This section describes the caching mechanisms in the Ballerina GraphQL module.
-
-#### 10.7.1 Server-side Caching
-
-The Ballerina GraphQL module offers built-in server-side caching for GraphQL `query` operations. The caching operates as in-memory caching, implemented using the Ballerina cache module. The GraphQL module generates cache keys based on the arguments and the field path. The field path is built from the field names in the schema, so aliases used in a document do not affect the cache keys. In server-side caching, the `errors` and `null` values are skipped when caching. There are two different ways called `operation-level caching` and `field-level caching` to enable server-side caching.
-
-> **Note:** The cache is shared by all the clients of a service, and a cached value is returned without executing the resolver again. Therefore, cached fields must not return caller-dependent data (for example, data derived from the request headers or the `graphql:Context`), and must not rely on authorization checks inside the resolver. Use [interceptors](#103-interceptors) to guard the fields instead, as they are executed on every request.
-
-##### 10.7.1.1 Operation-level Caching
-
-Operation-level caching can be used to cache the entire operation, and this can be enabled by providing the [operation cache configurations](#719-operation-level-cache-configurations). Once enabled, the GraphQL server initiates caching for all subfields of `query` operations. The fields requested through query operations will be cached based on the specified cache configurations.
-
-##### 10.7.1.2 Field-level Caching
-
-The GraphQL field-level caching can be enabled only for a specific field. This can be done by providing the [field cache configurations](#723-field-level-cache-configurations). Once the field-level caching is enabled for a field, it will be applied to the sub-fields of that field. The field-level cache configuration can be used to override the operation-level cache configurations.
-
->**Note:**  In both cases above, if the resolver returns a record that doesn't contain any optional fields, then the entire record will be cached instead of individually caching the subfields of this record. In the case of the resolver returning a record containing optional fields, all the subfields of the record will be cached individually.
-
-#### 10.7.1.3 Cache Invalidation
-
-Since server-side caching is implemented using the Ballerina cache module, the default eviction policy will utilize the `Least Recently Used (LRU)` mechanism. In addition to LRU cache eviction, the GraphQL module provides APIs for manual cache eviction. Currently, it provides `invalidate` and `invalidateAll` APIs for manual cache eviction. These APIs can be accessed through the [graphql:Context](#101-context-object) object.
-
-##### 10.7.1.3.1 The `invalidate` Method
-
-The `invalidate` method accepts a string-type path as an argument. This method removes all cache entries related to the given path. If the provided path does not match any existing cache entries, an error will be returned.
-
-```ballerina
-public isolated function invalidate(string path) returns error? {}
-```
-
-##### 10.7.1.3.2 The `invalidateAll` Method
-
-The `invalidateAll` method can be used to clear the entire cache table. This method does not take any arguments. An error will be returned if the cache table cannot be cleared.
-
-```ballerina
-public isolated function invalidateAll() returns error? {}
-```
-
-###### Example: Operation-level Cache Enabling and Invalidation
-
-```ballerina
-import ballerina/graphql;
-
-@graphql:ServiceConfig {
-    cacheConfig: {
-        enabled: true,
-        maxAge: 50
-    }
-}
-service /graphql on new graphql:Listener(9090) {
-    private string name = "Ballerina GraphQL";
-    private string 'type = "code first";
-
-    resource function get name() returns string {
-        return self.name;
-    }
-
-    resource function get 'type() returns string {
-        return self.'type;
-    }
-
-    remote function updateName(graphql:Context context, string name) returns string|error {
-        check context.invalidate("name");
-        self.name = name
-        return self.name;
-    }
-}
-```
-
-In this example, caching is enabled at the operation level. Therefore, the field `name` and `type` will be cached. When updating the name with a mutation, the cached values become invalid. Hence, the `invalidate` function can be used to invalidate the existing cache values.
-
-###### Example: Field-level Cache Enabling and Invalidation
-
-```ballerina
-import ballerina/graphql;
-
-type Friend record {|
-    readonly string name;
-    int age;
-    boolean isMarried;
-|};
-
-service /graphql on new graphql:Listener(9090) {
-    private table<Friend> key(name) friends = table [
-        {name: "Skyler", age: 45, isMarried: true},
-        {name: "Jesse Pinkman", age: 23, isMarried: false}
-    ];
-
-    @graphql:ResourceConfig {
-        cacheConfig: {
-            enabled: true,
-            maxAge 20
-        }
-    }
-    isolated resource function get friends(boolean isMarried = false) returns Person[] {
-        if isMarried {
-            return from Friend friend in self.friends
-                where friend.isMarried == true
-                select new Person(friend.name, friend.age, isMarried);
-        }
-        return from Friend friend in self.friends
-            where friend.isMarried == false
-            select new Person(friend.name, friend.age, isMarried);
-    }
-
-    isolated remote function updateAge(graphql:Context context, string name, int age) returns Person|error {
-        check context.invalidate("friends.age");
-        Friend friend = self.friends.get(name);
-        self.friends.put({name: name, age: age, isMarried: friend.isMarried});
-        return new Person(name, age, friend.isMarried);
-    }
-}
-
-public isolated distinct service class Person {
-    private final string name;
-    private final int age;
-    private final boolean isMarried;
-
-    public isolated function init(string name, int age, boolean isMarried) {
-        self.name = name;
-        self.age = age;
-        self.isMarried = isMarried;
-    }
-
-    isolated resource function get name() returns string {
-        return self.name;
-    }
-
-    isolated resource function get age() returns int {
-        return self.age;
-    }
-
-    @graphql:ResourceConfig {
-        cacheConfig: {
-            enabled: false
-        }
-    }
-    isolated resource function get isMarried() returns boolean {
-        return self.isMarried;
-    }
-}
-```
-
-In this example, GraphQL field-level caching is enabled for the `friends` field via the resource configurations. The configuration applies to its subfields, the `name` and `age` fields will be cached.  Since the caching is disabled for the field `isMarried`, it will not be cached. When the age is changed using the `updateAge` operation, the `invalidate` method is used to remove the existing cache entries related to the age field.
-
-###### Example: Overrides Operation-level Cache Config
-
-```ballerina
-import ballerina/graphql;
-
-@graphql:ServiceConfig {
-    cacheConfig: {
-        enabled: true,
-        maxAge: 50
-    }
-}
-service /graphql on new graphql:Listener(9090) {
-    private string name = "Ballerina GraphQL";
-    private string 'type = "code first";
-    private string version = "V1.11.0";
-
-    resource function get name() returns string {
-        return self.name;
-    }
-
-    resource function get 'type() returns string {
-        return self.'type;
-    }
-
-    @graphql:ServiceConfig {
-        cacheConfig: {
-            enabled: false
-        }
-    }
-    resource function get version() returns string {
-        return self.'type;
-    }
-
-    remote function updateName(graphql:Context context, string name) returns string|error {
-        check context.invalidate("name");
-        self.name = name
-        return self.name;
-    }
-}
-```
-
-In this example, caching is enabled at the operation level. Therefore, the field `name` and `type` will be cached. Since the field-level cache configuration overrides the parent cache configurations, the field `version` will not be cached. When updating the name with a mutation, the cached values become invalid. Hence, the `invalidate` function can be used to invalidate the existing cache values.
-
-#### 10.7.2 Document Caching
-
-The Ballerina GraphQL module supports server-side document caching, which can be enabled through service configuration. The Ballerina cache module manages the cache internally using a single in-memory cache table. The GraphQL engine automatically generates cache keys by hashing the document. Before hashing, the engine normalizes the document by removing unnecessary elements such as whitespace, new lines, and comments while preserving its logical structure. This ensures consistent cache keys for equivalent queries, regardless of formatting differences.
-
-The internal cache table uses an LRU eviction policy, and cache entries remain valid until they are evicted by the LRU policy. Once the cache hits, it skips the document parsing process.
-
-> **Note**: Documents are cached only if they are parsed successfully without errors.
-
-#### 10.7.2.1 Enable Document Caching
-
-The document caching can be enabled by providing the configuration via the GraphQL service annotation. The field `documentCachConfig` accepts the configurations as described in the [document cache configuration](#7110-document-cache-configurations) section.
-
-###### Example: Document Caching
-
-```ballerina
-import ballerina/graphql;
-
-public type Profile record {|
-    string name;
-    int age;
-|};
-
-@graphql:ServiceConfig {
-    documentCacheConfig: {
-        maxSize: 20
-    }
-}
-service /graphql on new graphql:Listener(9090) {
-    resource function get profile() returns Profile {
-        return {
-            name: "Walter White",
-            age: 51
-        };
-    }
-}
-```
-
-#### 10.7.2.2 Recommended Best Practices
-
-##### 10.7.2.2.1 Arguments
-
-* If a query includes literal values as arguments, those literals become part of the cached document. As a result, similar requests with different argument values will be treated as separate entries, requiring parsing and caching each time. To maximize cache efficiency, it is recommended to pass arguments using variables instead of literals within the document.
-
-###### Example: Recomemnded way
-
-```ballerina
-query GetProfile($teacherName:String!, $studentName: String!) {
-    teacher(name: $teacherName) {
-      id
-    }
-    student(name: $studentName) {
-      id
-    }
-}
-```
-
-###### Example: Non-Recommended way
-
-```ballerina
-query GetProfile {
-    teacher(name: "Bob") {
-      id
-    }
-    student(name: "Jessie") {
-      id
-    }
-}
-```
-
-##### 10.7.2.2.2 Cache Size
-
-* Cache size is measured by the number of cache entries, not by memory usage. Ensure that the cache's [maxSize](#71102-the-maxsize-field) is configured appropriately based on the available memory and the average size of a query.
-
-### 10.8 Observability
-
-The Ballerina GraphQL services are observable by default. The GraphQL module provides the following observability features:
-
-* [Metrics](#1081-metrics)
-* [Tracing](#1082-tracing)
-* [Logging](#1083-logging)
-
-To enable observability, add the following to the `Ballerina.toml` file:
-
-```toml
-[build-options]
-observabilityIncluded = true
-```
-
-#### 10.8.1 Metrics
-
-The GraphQL observability metrics are published to Prometheus through the Ballerina Prometheus extension.
-
-There will be multiple metrics published under multiple tags in the Prometheus format. The following section describes the tags and the corresponding metrics published.
-
-##### 10.8.1.1 Operation Type
-
-The GraphQL operation type will be published under the `graphql_service_operation_type` tag. The value will be one of `query`, `mutation`, or `subscription`. This metric can be used to identify the type of operation that is being executed in the GraphQL service.
-
-##### 10.8.1.2 Operation Name
-
-The GraphQL operation name will be published under the `graphql_service_operation_name` tag. If the operation name is not provided, the value will be `anonymous`. This metric can be used to identify the operations that are being executed in the GraphQL service.
-
-##### 10.8.1.3 Field Name
-
-Each field from the GraphQL operations will be published under the `graphql_service_field_name` tag, where the value will be the corresponding field name. This metric can be used to identify the fields that are being executed in the GraphQL service.
-
-##### 10.8.1.4 Errors
-
-If an error occurs during the execution of the GraphQL operation, the error type will be published under the `graphql_service_errors` tag. The value will be one of `graphql_service_parsing_error`, `graphql_service_validation_error`, or `graphql_service_execution_error`.
-
-* The `graphql_service_parsing_error` metric will be published when there is an error in parsing the GraphQL document.
-* The `graphql_service_validation_error` metric will be published when there is an error in validating the GraphQL document.
-* The `graphql_service_execution_error` metric will be published when there is an error in executing the GraphQL document.
-
-#### 10.8.2 Tracing
-
-The GraphQL tracing feature provides detailed information about the execution of the GraphQL request. The tracing information will be published to Jaeger through the Ballerina Jaeger extension.
-
-#### 10.8.3 Logging
-
-A Ballerina GraphQL service will log the errors that occurred during the execution of the GraphQL request. The errors will be logged at the `ERROR` level, except the errors sent with extensions, which are logged at the `DEBUG` level. The error message will be printed in the log, in the `ballerina/log` module log format, along with the stack trace for the errors without extensions.
-
-### 10.9 Document Validation
-
-The Ballerina GraphQL package provides various measures to validate incoming GraphQL documents before executing them to ensure the security and integrity of the GraphQL service. This section describes the document validation features provided by the Ballerina GraphQL package.
-
-#### 10.9.1 Query Complexity Validation
-
-The query complexity validation will evaluate the complexity of incoming GraphQL queries and help prevent performance and security issues caused by overly complex queries.
-
-The query complexity of a GraphQL operation can be calculated based on the complexity of its fields. The complexity of a field can be defined by the user based on the field’s type and the amount of data it retrieves. The complexity of a query is the sum of the complexities of its fields. Users can set a maximum complexity threshold for queries, and queries exceeding this threshold can be either rejected by throwing an error or logged as a warning as per the user’s configuration.
-
-##### 10.9.1.1 Configure Query Complexity Validation for a GraphQL Service
-
-This section describes the behavior of the query complexity validation configurations. See [Query Complexity Configurations](#7110-query-complexity-configurations) section for information on how to configure query complexity.
-
-###### 10.9.1.1.1 The `maxComplexity` Field
-
-This field defines the maximum allowed complexity for a GraphQL document. The default value is set to `100` and the value should be a positive integer.
-
-The incoming GraphQL requests are validated against the `maxComplexity` value before executing the operation. When calculating the complexity of a query, only the operation intended to execute will be considered. All the other operations will be ignored. The complexity will be accumulated per each field and the final complexity will be the sum of all the field complexities. The behavior of the scenario where the complexity exceeds the `maxComplexity` value will depend on the [`warnOnly`](#109113-the-warnonly-field) field.
-
-###### 10.9.1.1.2 The `defaultFieldComplexity` Field
-
-This field defines the default complexity value for all the fields in the GraphQL schema. The default value is set to `1` and the value should be a positive integer.
-
-When the query complexity analysis is enabled and a particular field has not defined a complexity value, the `defaultFieldComplexity` value will be applied to that field.
-
-###### 10.9.1.1.3 The `warnOnly` Field
-
-This field defines the behavior of the scenario where the complexity of a query exceeds the `maxComplexity` value. The default value is set to `false` and the value should be a boolean.
-
-1. When `warnOnly: false`
-   An error will be thrown without executing the query. The corresponding HTTP status code will be 400. The error message will be in the following format:
-
-    ```none
-    The operation <Operation Name : Will be empty for anonymous query> exceeds the maximum query complexity threshold. Maximum allowed complexity: <Max Complexity>. Calculated query complexity: <Calculated Complexity>.
-    ```
-
-2. When `warnOnly: true`
-   A warning will be logged without executing the query. The warning message will be in the following format:
-
-    ```none
-    The operation <Operation Name : Will be empty for anonymous query> exceeds the maximum query complexity threshold. Maximum allowed complexity: <Max Complexity>. Calculated query complexity: <Calculated Complexity>.
-    ```
-
-##### 10.9.1.2 Configure Query Complexity Validation for a Field
-
-This section describes the behavior of the query complexity validation configurations for a field. See [Field Complexity Configurations](#724-query-complexity-configurations) section for information on how to configure field complexity.
-
-The field complexity value is derived from either from the provided field-specific complexity value, or from the `defaultFieldComplexity` value.
-
-To override the `defaultFieldComplexity` value for a specific field, the user can define the field complexity value in the field configuration. The field complexity value should be a positive integer.
-
-There are exceptions for overriding the `defaultFieldComplexity` value, as mentioned in the following section.
-
-###### 10.9.1.2.1 Record Field Complexity
-
-The `complexity` value of a record field cannot be overriden and will always get the `defaultFieldComplexity` value set at the service level. This is because the value of a record is calculated at a single time and assigning complexity for each field does not make sense.
-
-###### 10.9.1.2.2 List Field Complexity
-
-When a GraphQL field type is a `LIST`, the complexity value will not be dependent on the number of elements in the returned list. Users are advised to consider the complexity of retrieving a list of values when assigning a complexity value to a particular field.
-
-###### 10.9.1.2.3 Hierarchical Resource Paths Complexity
-
-For hierarchical resource paths, intermediate fields get `defaultFieldComplexity` values, while leaf fields get their specific complexity values. The total complexity of the path is the sum of the complexities of all fields.
-
-###### 10.9.1.2.4 Interfaces and Objects Implementing Interfaces
-
-Due to [a limitation](https://github.com/ballerina-platform/ballerina-lang/issues/43151) in the jBallerina runtime, the field complexity value of an interface or an object implementing an interface cannot be overridden. The field complexity value will always get the `defaultFieldComplexity` value set at the service level. This will be fixed in a future release.
-
-###### 10.9.1.2.5 Introspection Query Complexities
-
-The introspection queries will have the `defaultFieldComplexity` per each field. This cannot be overridden.
-
-> **Note:** When the maximum query complexity value is set to a lower value, tools such as GraphiQL may fail to generate the schema from the service due the introspection query complexity exceeding the maximum query complexity value. The complexity value of the introspection query from the GraphiQL client is 23 (assuming the default field complexity value is 1). In such cases, the testings can be done by either increasing the threshold value or using the `warnOnly` mode.
-
-##### 10.9.1.3 Response for Invalid Document with Exceeding Max Query Complexity
-
-When a GraphQL document exceeds the maximum query complexity, the GraphQL service will respond with an error message. The error message will be in the following format:
-
-```none
-The operation <Operation Name : Will be empty for anonymous query> exceeds the maximum query complexity threshold. Maximum allowed complexity: <Max Complexity>. Calculated query complexity: <Calculated Complexity>.
-```
-
-###### Example: Invalid Document with Exceeding Max Query Complexity
-
-Consider the following GraphQL service.
-
-```ballerina
-import ballerina/graphql;
-
-@graphql:ServiceConfig {
-    queryComplexityConfig: {
-        maxComplexity: 10
-    }
-}
-service on new graphql:Listener(9090) {
-
-    @graphql:ResourceConfig {
-        complexity: 3
-    }
-    resource function get profile(int id) returns Profile {
-        // ...
-    }
-}
-```
-
-Consider the following GraphQL document. The `profile` field has a complexity value of 3 and all the other fields (`name`, `age`) have a complexity value of 1. The profile is intended to be executed three times with aliases. Therefore, the document has a combined complexity of 15.
+For the entity `Product` of [15.1.6.](#1516-example-subgraph-service), the following document asks for two representations, the second naming an unknown type. It illustrates rules 2, 3 and 7.
 
 ```graphql
 {
-    p1: profile(id: 1) {
-        name
-        age
-    }
-    p2: profile(id: 2) {
-        name
-        age
-    }
-    p3: profile(id: 3) {
-        name
-        age
-    }
-}
-```
-
-This document will result in the following response:
-
-```json
-{
-  "errors": [
-    {
-      "message": "The operation exceeds the maximum query complexity threshold. Maximum allowed complexity: 10. Calculated query complexity: 15.",
-      "locations": [
-        {
-          "line": 1,
-          "column": 1
-        }
-      ]
-    }
-  ]
-}
-```
-
-#### 10.9.2 Query Depth Validation
-
-The query depth validation will evaluate the depth of incoming GraphQL queries and help prevent performance and security issues caused by overly deep queries.
-
-The query depth of a GraphQL operation can be calculated based on the depth of its fields. The depth of a query is the maximum depth of its fields. Users can set a maximum depth threshold for queries, and queries exceeding this threshold will be rejected by throwing an error.
-
-##### 10.9.2.1 Configure Query Depth Validation for a GraphQL Service
-
-This section describes the behavior of the query depth validation configurations. See [Max Query Depth](#711-max-query-depth) section for information on how to configure query depth.
-
-###### 10.9.2.1.1 The `maxDepth` Field
-
-This field defines the threshold for the maximum allowed depth for a GraphQL document. The value should be a positive integer.
-
-When this is set, every incoming request is validated by checking the depth of the query. This includes the depths of the spread fragments. If a particular GraphQL document exceeds the maximum query depth, the request is invalidated and the server will respond with an error.
-
-In the above example, when a document has a depth of more than 3, the request will be failed.
-
-##### 10.9.2.2 Response for Invalid Document with Exceeding Max Query Depth
-
-When a GraphQL document exceeds the maximum query depth, the GraphQL service will respond with an error message. The error message will be in the following format:
-
-```none
-Query has depth of <query depth>, which exceeds max depth of <max depth>
-```
-
-###### Example: Invalid Document with Exceeding Max Query Depth
-
-Consider the following GraphQL service.
-
-```ballerina
-import ballerina/graphql;
-
-@graphql:ServiceConfig {
-    maxQueryDepth: 3
-}
-service on new graphql:Listener(9090) {
-    resource function get profile() returns Profile {
-        // ...
-    }
-}
-```
-
-The following GraphQL document has a depth of 4.
-
-```graphql
-{
-    profile {
-        friend {
-            friend {
-                name # Depth is 4
-            }
-        }
-    }
-}
-```
-
-This will result in the following response.
-
-```json
-{
-  "error": {
-    "errors": [
-      {
-        "message": "Query has depth of 4, which exceeds max depth of 3",
-        "locations": [
-          {
-            "line": 1,
-            "column": 1
-          }
-        ]
-      }
-    ]
+  _entities(representations: [{__typename: "Product", id: "1"}, {__typename: "Nope"}]) {
+    ... on Product { id name }
   }
 }
 ```
 
-#### 10.9.3 Introspection
+The response has two elements and one error for the second.
 
-The introspection queries can be either enabled or disabled for a given GraphQL service. By default, the introspection queries are enabled. See the [Introspection Configurations](#717-introspection-configurations) section for information on how to configure introspection.
-
-##### 10.9.3.1 Response for Disabled Introspection
-
-When the introspection queries are disabled, the GraphQL service will respond with an error message when an introspection query is executed. The error message will be in the following format:
-
-```none
-GraphQL introspection is not allowed by the GraphQL Service, but the query contained <Introspection field name>.
+```json
+{
+  "errors": [{"message": "No entities found for {__typename: 'Nope'}", "locations": [{"line": 2, "column": 3}], "path": ["_entities", 1]}],
+  "data": {"_entities": [{"id": "1", "name": "Widget"}, null]}
+}
 ```
 
-###### Example: Disabled Introspection
+### 15.4. Service SDL
 
-Consider the following GraphQL service.
+#### 15.4.1. Description
+
+The `_service` field returns the schema of the subgraph as SDL, which the router uses to compose the supergraph.
+
+#### 15.4.2. Behaviour
+
+1. The `_service` field returns an object with the non-null string field `sdl`.
+2. The SDL describes the schema of the service as the subgraph sees it. It starts with an `extend schema` that carries `@link` with the url `https://specs.apollo.dev/federation/v2.0` and the imports `@key` and `FieldSet`. It contains the definitions of the directives `@key` and `@link`, the object types of the service with the `@key` directives of the entities ([15.2.3.](#1523-behaviour)), the scalars `_Any`, `FieldSet` and `link__Import`, the enum `link__Purpose`, the object type `_Service`, the union `_Entity` when entities exist, and the `Query` type including the fields `_service` and `_entities`.
+3. The formatting of the SDL, the order of its definitions and the whitespace are _implementation-defined_.
+4. The SDL is generated from the schema derived at compile time. It does not change while the service runs.
+
+#### 15.4.3. Interactions
+
+- Disabling introspection with the `introspection` setting of the service affects only `__schema` and `__type`. The `_service` and `_entities` fields stay available.
+
+## 16. DataLoader
+
+### 16.1. DataLoader
+
+#### 16.1.1. Description
+
+A DataLoader collects keys, loads the data of all collected keys with one call of a batch load function, and keeps the results for later lookups. The `graphql.dataloader` submodule provides the `DataLoader` object type, the `BatchLoadFunction` function type and the implementation `DefaultDataLoader`.
+
+#### 16.1.2. Configuration
+
+`DefaultDataLoader` is created with `new dataloader:DefaultDataLoader(loadFunction)`.
+
+| Parameter | Type | Default | Meaning |
+|---|---|---|---|
+| `loadFunction` | `dataloader:BatchLoadFunction` | Required | The function that loads the data of a batch of keys. It receives a read-only array of keys and returns an array of results, or an `error`. |
+
+#### 16.1.3. Behaviour
+
+1. `add(key)` collects `key` for the next `dispatch`. A key is collected once: a key that is already collected, or whose result is already stored, is ignored. Keys are compared by value, so structured keys such as `{a: 1}` and `[1, 2]` are supported.
+2. `dispatch()` does nothing when no key is collected. Otherwise it calls the load function once with all collected keys, in the order in which they were first added, and then forgets the collected keys.
+3. The result at position `i` of the array returned by the load function is the result for the key at position `i`. The results are stored until `clearAll()` is called.
+4. If the load function returns an `error`, that error is stored as the result of every key of the batch.
+5. If the load function returns an array whose length differs from the number of keys, an error is stored as the result of every key of the batch. The message of the error is _implementation-defined_.
+6. A panic raised by the load function is not propagated by `dispatch`. The behaviour afterwards is _unspecified_.
+7. `get(key, type)` returns the result stored for `key`, bound to `type`. When `type` is omitted, it is inferred from the context.
+8. `get` returns an `error` when no result is stored for the key, which includes a key that was never added and a key that was added but not yet dispatched; when the stored result is an error, in which case that error is returned; and when the stored result cannot be bound to `type`. In none of these cases does `get` panic.
+9. Because results are stored, adding a key whose result is stored does not cause a new call of the load function, and `get` returns the same result again, until `clearAll()` is called.
+10. `clearAll()` removes the collected keys and all stored results.
+11. The methods of one instance can be called concurrently. A call to `dispatch` holds the instance while the load function runs.
+12. A custom implementation of the `DataLoader` object type can be registered like `DefaultDataLoader`. The engine uses only its `dispatch` and `clearAll` methods ([16.2.](#162-engaging-dataloaders-with-a-service)).
+
+#### 16.1.4. Errors
+
+| Condition | Error |
+|---|---|
+| `get` of a key without stored result | `error` returned to the caller. |
+| `get` of a key whose stored result is an error | That error, returned to the caller. |
+| `get` with a result that does not match `type` | `error` returned to the caller. |
+| Load function returned an `error` or a wrong number of results | The error is the stored result of each key of the batch, returned by `get`. |
+
+#### 16.1.5. Example: Collecting and loading keys
+
+The calls illustrate rules 1, 2, 3, 8 and 9 of [16.1.3.](#1613-behaviour). `batchNames` is called once, with `[3, 1, 2]`.
+
+```ballerina
+import ballerina/graphql.dataloader;
+
+isolated function batchNames(readonly & anydata[] keys) returns anydata[]|error {
+    return keys.'map(key => "name-" + key.toString());
+}
+
+function load() returns error? {
+    dataloader:DefaultDataLoader loader = new (batchNames);
+    string|error before = loader.get(1);
+    loader.add(3);
+    loader.add(1);
+    loader.add(3);
+    loader.add(2);
+    loader.dispatch();
+    string name = check loader.get(1);
+    loader.add(1);
+    loader.dispatch();
+    if before is error && name == "name-1" {
+        loader.clearAll();
+    }
+}
+```
+
+The first `get` returns an error because nothing was dispatched, the second `get` returns `"name-1"`, and the second `dispatch` does not call `batchNames` because the result of `1` is stored.
+
+### 16.2. Engaging DataLoaders with a service
+
+#### 16.2.1. Description
+
+A DataLoader is registered in the `graphql:Context` of a request. A field engages the DataLoaders through a prefetch method that runs before the field is resolved, so that the keys of all fields of one level are collected before any of them is loaded.
+
+#### 16.2.2. Configuration
+
+| Field | Type | Default | Meaning |
+|---|---|---|---|
+| `prefetchMethodName` of `@graphql:ResourceConfig` | `string` | absent | The name of the prefetch method of the field. When absent, the name is derived as described in rule 3. The field has no effect on a `subscribe` resource. |
+
+#### 16.2.3. Behaviour
+
+1. `Context.registerDataLoader(key, dataloader)` registers a DataLoader under a string key in that context. Registering again under the same key replaces the DataLoader. `Context.getDataLoader(key)` returns the DataLoader registered under `key`, and panics if none is registered. A DataLoader instance that is registered in the contexts of several requests keeps its collected keys and stored results across those requests ([section 10](#10-context)).
+2. A prefetch method is a method, not a resource method, of the service object or service class that declares the field. Its parameters are the `graphql:Context` and any of the parameters of the field method, each with the same name and type. It returns `()`.
+3. For a field whose method is named `N` (the field name for a remote method, and the field name of the resource path for a resource method), the prefetch method name is the value of `prefetchMethodName` when it is configured. Otherwise it is `pre` followed by `N` with its first character replaced by its uppercase form when that character is a lowercase ASCII letter. For example, the field `books` has the default prefetch method `preBooks`, and `noctx` has `preNoctx`.
+4. A field has a prefetch method when the declaring object has a method with the prefetch method name. A field without one is resolved without deferral. A method configured with `prefetchMethodName` that does not exist is a compile-time error ([16.2.4.](#1624-compile-time-validation)).
+5. When the engine resolves a field that has a prefetch method, it calls the prefetch method immediately, with the `graphql:Context` and the values of the field arguments that match its parameters, and defers the resolution of the field. The prefetch method is called once for each occurrence of the field in the response: once for each alias and once for each element of a list. It applies to `query` and `mutation` fields.
+6. After the selection of the operation has been executed, the engine repeats the following round until no deferred field remains. It dispatches every DataLoader registered in the context, concurrently, and then resolves all deferred fields, concurrently. A field that is resolved in a round can defer further fields, which are resolved in the next round.
+7. A deferred field is resolved only after the prefetch method of every field of its round returned and the DataLoaders were dispatched. Therefore the keys added by the prefetch methods of all fields of a round are loaded by one call of each load function, even when the fields have different parents or come from different top-level fields of the document.
+8. The engine dispatches DataLoaders only for operations that contain a deferred field. A field without a prefetch method that uses a DataLoader has to call `dispatch` itself.
+9. A deferred field that resolves to an error gives the same response as the same field without a prefetch method.
+10. After each event of a subscription, the engine calls `clearAll` on every DataLoader registered in the context.
+11. A panic raised by a prefetch method is not converted to an error of the field.
+12. The order in which the keys of one round are added is _unspecified_ when the prefetch methods run concurrently, and so is the order of the keys in the batch.
+
+#### 16.2.4. Compile-time validation
+
+| Diagnostic | Condition |
+|---|---|
+| `GRAPHQL_141` | The prefetch method has no parameter of type `graphql:Context`. |
+| `GRAPHQL_142` | A parameter of the prefetch method, other than the `graphql:Context`, has no parameter with the same name and type in the field method. |
+| `GRAPHQL_143` | The prefetch method returns a type other than `()`. |
+| `GRAPHQL_144` | `prefetchMethodName` names a method that does not exist. |
+| `GRAPHQL_145` | `prefetchMethodName` is configured on a `subscribe` resource. |
+| `GRAPHQL_202` | The value of `prefetchMethodName` is not a string literal, so it cannot be checked. This is a warning. |
+
+The checks run for the root service and for the service classes reachable from it. A prefetch method found by the default name is validated, and its absence is not an error. The compiler does not reject a missing `graphql:Context` parameter or other violations of a method that is not found by name.
+
+#### 16.2.5. Errors
+
+| Condition | Result |
+|---|---|
+| `getDataLoader` with an unregistered key | Panic. |
+| The load function fails | The error is stored for the keys, and `get` returns it. The resolver that calls `get` can return it as the field error. |
+| A prefetch method panics | Not converted to a field error. |
+
+#### 16.2.6. Interactions
+
+- The field-level cache ([17.1.](#171-server-side-cache)) is consulted when the deferred field is resolved, so a cache hit does not call the field method. The prefetch method has already run.
+- Interceptors apply to the field when it is resolved, after the prefetch method.
+
+#### 16.2.7. Example: Batching the names of a list
+
+Each `Item` has the prefetch method `preName` for the field `name`. For the document `{ items { name } }`, the three prefetch methods add three keys and the batch function is called once. It illustrates rules 3, 5 and 7 of [16.2.3.](#1623-behaviour).
+
+```ballerina
+import ballerina/graphql;
+import ballerina/graphql.dataloader;
+import ballerina/http;
+
+isolated function batchNames(readonly & anydata[] ids) returns anydata[]|error {
+    return ids.'map(id => "name-" + id.toString());
+}
+
+isolated function initContext(http:RequestContext requestContext, http:Request request) returns graphql:Context {
+    graphql:Context context = new;
+    context.registerDataLoader("names", new dataloader:DefaultDataLoader(batchNames));
+    return context;
+}
+
+isolated distinct service class Item {
+    private final int id;
+
+    isolated function init(int id) {
+        self.id = id;
+    }
+
+    isolated function preName(graphql:Context context) {
+        context.getDataLoader("names").add(self.id);
+    }
+
+    isolated resource function get name(graphql:Context context) returns string|error {
+        return context.getDataLoader("names").get(self.id);
+    }
+}
+
+@graphql:ServiceConfig {
+    contextInit: initContext
+}
+service /items on new graphql:Listener(9090) {
+    isolated resource function get items() returns Item[] => [new Item(1), new Item(2), new Item(3)];
+}
+```
+
+## 17. Caching
+
+### 17.1. Server-side cache
+
+#### 17.1.1. Description
+
+A service can cache the values of the fields of `query` operations in memory. The cache is enabled for all query fields of a service by the operation-level configuration, or for individual fields by the field-level configuration.
+
+#### 17.1.2. Configuration
+
+The configuration record `graphql:ServerCacheConfig` is used in two places: the `cacheConfig` field of `@graphql:ServiceConfig` (operation-level) and the `cacheConfig` field of `@graphql:ResourceConfig` (field-level). Both fields are absent by default.
+
+| Field | Type | Default | Meaning |
+|---|---|---|---|
+| `enabled` | `boolean` | `true` | Whether the fields covered by this configuration are cached. The configuration itself is optional, and giving `cacheConfig: {}` enables the cache with the other defaults. |
+| `maxAge` | `decimal` | `60` | The time in seconds for which a stored value is used. A value less than or equal to `0` means that no value is ever stored. A fractional value, such as `0.5`, is accepted. |
+| `maxSize` | `int` | `120` | The capacity of the cache in entries. It MUST be at least `1`. The behaviour for a smaller value is _unspecified_. Which `maxSize` takes effect is specified in rule 5. |
+
+#### 17.1.3. Behaviour
+
+1. Only the fields of `query` operations are cached. The fields of `mutation` and `subscription` operations are never cached.
+2. An operation-level configuration with `enabled: true` is the configuration of every query field of the service. Without it, or with `enabled: false`, a field is cached only if a field-level configuration covers it.
+3. A field-level configuration covers the field whose resource method it annotates and the fields below it. It replaces the configuration of the enclosing field as a whole: it is not merged with it, so a `maxAge` that is not given is `60`, not the inherited one. A configuration with `enabled: false` stops the caching of the field and of the fields below it, until a configuration that is enabled is reached again.
+4. A service has one cache, shared by all its cached fields and by all requests to the service. A cached value is returned without executing the resolver, and without regard to who sent the request.
+5. The capacity of the cache is the `maxSize` of the operation-level configuration when that configuration is enabled. Otherwise it is the greatest `maxSize` among the enabled field-level configurations of `get` resource methods that give a `maxSize` as an integer literal, with `120` for a configuration that gives none. When the operation-level configuration is enabled, the `maxSize` of field-level configurations is ignored.
+6. When the cache is full and a value is stored, the least recently used entries are evicted.
+7. When a cached field is resolved, a stored value that has not expired is used and the resolver is not executed. Otherwise the resolver is executed, and its value is stored with the `maxAge` of the configuration that covers the field, and used for the field.
+8. A value is not stored if it is `()`, if it is an error, if `maxAge` is not greater than `0`, or if it is a part of a record that is already stored as a whole (rule 10).
+9. The entries are keyed by the path of field names of the field, so aliases and the positions of list elements do not distinguish entries, and by the values of the arguments of the field and its ancestors. Requests for the same field with the same argument values use the same entry. How other requests are distinguished is _unspecified_.
+10. If the value of a cached field is a record without optional fields, the whole record is stored in the entry of the field, and its subfields are not stored separately. A request for the same field with another selection is answered from the stored record. If the record type has optional fields, each subfield is cached separately, and the set of requested optional fields is a part of the key.
+11. If a field returns a service object, the object is stored in the entry of the field, and each of its fields is cached according to its own configuration.
+12. Interceptors run for every request, including those that are answered from the cache.
+13. Two concurrent requests for a field that is not stored both execute the resolver. The later value replaces the earlier one.
+14. The entries of a service are not shared with another service, including a service on the same listener.
+
+#### 17.1.4. Compile-time validation
+
+The diagnostic `GRAPHQL_148` is specified in [4.5. Compile-time validation](#45-compile-time-validation).
+
+
+The `fieldCacheConfig` field is the compile-time summary of the field-level configurations (enabled when at least one is enabled, with the greatest `maxSize`), which rule 5 uses. No other diagnostic checks the cache configuration.
+
+#### 17.1.5. Errors
+
+| Condition | Result |
+|---|---|
+| The value is `()` or an error | Not stored. The field is resolved as usual, with the usual error handling ([section 9](#9-errors)). |
+| `maxSize`, `maxAge` or the cache table is invalid | _Unspecified_ ([17.1.2.](#1712-configuration)). |
+| Storing the value fails | The resolution of the field fails with the error of the cache. |
+
+#### 17.1.6. Interactions
+
+- The cache applies below interceptors ([section 12](#12-interceptors)): an interceptor that calls `context.resolve` is served from the cache, and the interceptor itself always runs.
+- A DataLoader prefetch method of a field runs before the field is looked up in the cache ([16.2.](#162-engaging-dataloaders-with-a-service)).
+- The cache is invalidated through the context ([17.2.](#172-cache-invalidation)).
+
+#### 17.1.7. Example: Operation-level cache with a field override
+
+With the configuration below, `a` is cached for 100 seconds, and `b` is cached for 1 second. Both take their capacity from the operation-level `maxSize` (rules 3, 5 and 7 of [17.1.3.](#1713-behaviour)).
 
 ```ballerina
 import ballerina/graphql;
 
 @graphql:ServiceConfig {
-    introspection: false
+    cacheConfig: {maxAge: 100, maxSize: 50}
 }
-service on new graphql:Listener(9090) {
-    resource function get profile() returns Profile {
-        // ...
+service /cached on new graphql:Listener(9090) {
+    resource function get a(int x = 0) returns int => x;
+
+    @graphql:ResourceConfig {
+        cacheConfig: {maxAge: 1}
     }
+    resource function get b(int x = 0) returns int => x;
 }
 ```
 
-The following introspection query will result in the following response.
+#### 17.1.8. Example: Records and aliases
 
-```graphql
-{
-    __type(name: "Profile") {
-        kind
-    }
-}
-```
-
-This will result in the following response.
-
-```json
-{
-  "errors": [
-    {
-      "message": "GraphQL introspection is not allowed by the GraphQL Service, but the query contained __type.",
-      "locations": [
-        {
-          "line": 2,
-          "column": 2
-        }
-      ]
-    }
-  ]
-}
-```
-
-#### 10.9.4 Constraint Validation
-
-This section describes the constraint validation features provided by the Ballerina GraphQL package. See the [Constraint Configurations](#718-constraint-configurations) section for information on how to configure constraints.
-
-If constraint validation support is enabled, the GraphQL service verifies all constraints set on the GraphQL inputs when executing the resolver. By default, constraint validation is enabled for Ballerina GraphQL services.
-
-##### 10.9.4.1 Response for Invalid Document with Constraint Violation
-
-When a GraphQL input violates the constraints set on it, the GraphQL service will respond with an error message. The error message will be in the following format:
-
-```none
-Input validation failed in the field "<Field Name>": Validation failed for '<Input Name>:<Constraint Name>' constraint(s).
-```
-
-###### Example: Constraint Validation
-
-Consider the following GraphQL service.
+For the document `{ one: person { name } two: person { age } }`, the resolver of `person` runs once: the aliases do not distinguish entries, and the record, which has no optional fields, is stored as a whole (rules 9 and 10 of [17.1.3.](#1713-behaviour)).
 
 ```ballerina
-import ballerina/constraint;
 import ballerina/graphql;
 
-type ProfileInput record {|
-
-    @constraint:String {
-        minLength: 2,
-        maxLength: 15
-    }
+type Person record {|
     string name;
-
-    @constraint:Int {
-        minValue: 18
-    }
     int age;
 |};
 
-service on new graphql:Listener(9090) {
-    resource function get profile(int id) returns Profile {
-        // ...
-    }
+@graphql:ServiceConfig {
+    cacheConfig: {}
+}
+service /people on new graphql:Listener(9090) {
+    resource function get person() returns Person => {name: "Skyler", age: 45};
+}
+```
 
-    remote function addProfile(ProfileInput profile) returns Profile {
-        // ...
+### 17.2. Cache invalidation
+
+#### 17.2.1. Description
+
+The `invalidate` and `invalidateAll` methods of `graphql:Context` remove entries of the server-side cache, so that the next request executes the resolver.
+
+#### 17.2.2. Behaviour
+
+1. `invalidate(path)` removes every entry of the cache of the service whose key starts with `path` followed by `.`. The path is made of field names, not aliases, separated by `.`, starting at the root field (for example `friends` or `friends.age`). Path `friends` also removes the entries of the fields below `friends`.
+2. `invalidate` returns `()` also when no entry matches, and when `path` is empty.
+3. `invalidateAll()` removes all entries of the cache of the service.
+4. When the service has no cache, both methods return `()` and do nothing. The same holds for a `graphql:Context` that is not associated with a request that the service is executing.
+5. An error raised by the cache while removing an entry is returned to the caller.
+6. The removal applies to the cache that all requests share, so a following request from any client executes the resolver.
+
+#### 17.2.3. Errors
+
+| Condition | Result |
+|---|---|
+| No entry matches the path | `()`. |
+| The cache fails while removing | The `error` of the cache is returned. |
+
+#### 17.2.4. Example: Invalidating a field
+
+The mutation removes the entries of the field `name`, so the next query executes the resolver (rules 1 and 2 of [17.2.2.](#1722-behaviour)).
+
+```ballerina
+import ballerina/graphql;
+
+@graphql:ServiceConfig {
+    cacheConfig: {}
+}
+service /names on new graphql:Listener(9090) {
+    private string name = "initial";
+
+    resource function get name() returns string => self.name;
+
+    remote function setName(graphql:Context context, string name) returns string|error {
+        self.name = name;
+        check context.invalidate("name");
+        return self.name;
     }
 }
 ```
 
-The following GraphQL document has a `name` field with a length of 1 and an `age` field with a value of 17.
+### 17.3. Document cache
 
-```graphql
-mutation {
-    addProfile(profile: {name: "A", age: 17}) {
-        id
-    }
+#### 17.3.1. Description
+
+The document cache keeps parsed documents, so a document that was seen before is not parsed again.
+
+#### 17.3.2. Configuration
+
+The `documentCacheConfig` field of `@graphql:ServiceConfig` has the type `graphql:DocumentCacheConfig`. It is absent by default, and the document cache is disabled then.
+
+| Field | Type | Default | Meaning |
+|---|---|---|---|
+| `enabled` | `boolean` | `true` | Whether the document cache is enabled. Giving `documentCacheConfig: {}` enables it. |
+| `maxSize` | `int` | `100` | The capacity of the cache in documents. It MUST be at least `1` when the cache is enabled. The behaviour for a smaller value is _unspecified_. A value is not checked while `enabled` is `false`. |
+
+#### 17.3.3. Behaviour
+
+1. Each service with an enabled document cache has its own cache, separate from the server-side cache of [17.1.](#171-server-side-cache) and shared by all requests to the service.
+2. The key of a document is derived from the document text. Differences in whitespace, line breaks and comments between two documents do not change their keys, and the contents of string and block string values do.
+3. If the cache has an entry for the key, the parsed document of that entry is used and the document is not parsed. Validation and execution run for every request. The variables of a request are not part of the key.
+4. A document is stored only after it was parsed without syntax errors. A document with errors is not stored. If storing fails, the failure is logged at the `ERROR` level and the request goes on.
+5. Entries do not expire. When the cache is full, the least recently used entry is evicted.
+6. Whether two documents that differ in other ways than rule 2 share an entry is _unspecified_.
+
+#### 17.3.4. Errors
+
+| Condition | Result |
+|---|---|
+| The document has syntax errors | Not stored, and the request fails with the errors of the document ([section 7](#7-request-processing)). |
+| Storing fails | Logged at the `ERROR` level, no effect on the response. |
+
+#### 17.3.5. Example: Enabling the document cache
+
+The service caches up to 20 parsed documents (rules 1 and 5 of [17.3.3.](#1733-behaviour)).
+
+```ballerina
+import ballerina/graphql;
+
+@graphql:ServiceConfig {
+    documentCacheConfig: {maxSize: 20}
+}
+service /profiles on new graphql:Listener(9090) {
+    resource function get name() returns string => "Walter";
 }
 ```
 
-The response will be as follows.
+## 18. Validation limits
 
-```json
-{
-  "errors": [
-    {
-      "message": "Input validation failed in the field \"addProfile\": Validation failed for '$.age:minValue','$.name:minLength' constraint(s).",
-      "locations": [
-        {
-          "line": 2,
-          "column": 5
-        }
-      ],
-      "path": [
-        "addProfile"
-      ]
-    }
-  ],
-  "data": null
+The service can limit the documents it accepts: by the depth of the query, by its complexity, by the use of introspection and by the constraints on input values. The configuration fields are fields of the `graphql:ServiceConfig` annotation of the service.
+
+### 18.1. Query depth
+
+#### 18.1.1. Description
+
+The service rejects an operation whose depth exceeds a limit.
+
+#### 18.1.2. Configuration
+
+| Field           | Type   | Default | Meaning                                                                                                         |
+|-----------------|--------|---------|-----------------------------------------------------------------------------------------------------------------|
+| `maxQueryDepth` | `int`  | absent  | The maximum depth of an operation. Absent means no limit. A value that is less than `1` makes `attach` return a `graphql:Error`. |
+
+#### 18.1.3. Behaviour
+
+1. The depth of an operation is the largest number of nested fields on a path from the operation to a field that has no selection set. The fields of fragments count as fields of the place where the fragment is spread. For `{ a { b } }` the depth is 2.
+2. The depth counts every field, including `__typename` and the fields of introspection, and counts the selections that `@skip` and `@include` remove.
+3. The operation is valid when its depth is less than or equal to `maxQueryDepth`. Otherwise the validation reports one error, at the location of the operation.
+4. The depth is checked for the selected operation only.
+5. A `maxQueryDepth` that is absent places no limit on the depth.
+
+#### 18.1.4. Errors
+
+An operation that is too deep is reported as a validation error with status `400`.
+
+#### 18.1.5. Interactions
+
+- The depth is checked together with the other validation rules, see [Processing phases](#72-processing-phases).
+
+#### 18.1.6. Example: Depth limit
+
+With `maxQueryDepth: 3`, `{ prof { friend { name } } }` has depth 3 and is accepted. `{ prof { friend { friend { name } } } }` has depth 4 and is rejected with one error at line 1 column 1 (rules 1 and 3).
+
+### 18.2. Query complexity
+
+#### 18.2.1. Description
+
+The service rejects, or logs, an operation whose complexity, the sum of the complexities of its fields, exceeds a limit.
+
+#### 18.2.2. Configuration
+
+The service configuration field `queryComplexityConfig` has the type `graphql:QueryComplexityConfig?`. Its default is absent, which disables the check.
+
+| Field                    | Type      | Default | Meaning                                                                                                                       |
+|--------------------------|-----------|---------|-------------------------------------------------------------------------------------------------------------------------------|
+| `maxComplexity`          | `int`     | `100`   | The largest complexity that is accepted. `0` disables the check. A negative value makes `attach` return a `graphql:Error`.    |
+| `defaultFieldComplexity` | `int`     | `1`     | The complexity of a field that has no complexity of its own. `0` is accepted. A negative value makes `attach` return a `graphql:Error`. |
+| `warnOnly`               | `boolean` | `false` | `true` logs a warning and executes the operation when the limit is exceeded. `false` rejects the operation.                    |
+
+The `complexity` field of the `graphql:ResourceConfig` annotation of a resource method or of a remote method is an `int` that is absent by default. It sets the complexity of the field. A negative value is invalid, and the handling of the invalid value is _unspecified_.
+
+#### 18.2.3. Behaviour
+
+1. The check runs only when `queryComplexityConfig` is present and `maxComplexity` is not `0`.
+2. The complexity of an operation is the sum of the complexity of every field occurrence of the selected operation, including fields in fragments (once for each spread), aliased fields, fields that `@skip` and `@include` remove, `__typename` and the fields of introspection.
+3. The complexity of a field is the `complexity` of its resource method or remote method when it has one, and `defaultFieldComplexity` otherwise.
+4. A `complexity` is looked up by the name of the parent type and the name of the field. For a hierarchical resource path, the last two path segments identify the field, and the other segments get `defaultFieldComplexity`.
+5. The fields of a record type have `defaultFieldComplexity`. The `complexity` of a field that is selected through an interface type is not used, and the field has `defaultFieldComplexity`; a method of a class that is selected through its own class type uses its `complexity`.
+6. The complexity of a list is that of the field, independent of the number of elements.
+7. The operation is accepted when its complexity is less than or equal to `maxComplexity`.
+8. When the complexity is greater than `maxComplexity` and `warnOnly` is `false`, validation reports one error at the location of the operation, and the operation is not executed.
+9. When it is greater and `warnOnly` is `true`, the service logs a warning at the `WARN` level and executes the operation.
+10. The check applies to the selected operation of any kind.
+
+#### 18.2.4. Compile-time validation
+
+None. The complexity configuration is not checked at compile time.
+
+#### 18.2.5. Errors
+
+| Condition                                   | Result                                                         |
+|---------------------------------------------|----------------------------------------------------------------|
+| Negative `maxComplexity` or `defaultFieldComplexity` | `graphql:Error` returned by `attach` |
+| Negative `complexity` of a field            | _unspecified_                                                  |
+| Complexity above the limit, `warnOnly: false` | validation error, status `400` (rule 8)                      |
+| Complexity above the limit, `warnOnly: true` | warning in the log, execution continues (rule 9)              |
+
+#### 18.2.6. Interactions
+
+- Validation reports a complexity error together with the other validation errors, see [Processing phases](#72-processing-phases).
+- Introspection fields have `defaultFieldComplexity`, so a low limit can reject introspection queries.
+
+#### 18.2.7. Example: Exceeding the limit
+
+With `maxComplexity: 5` and a resource `p` of complexity `3`, `{ p { name age } }` has complexity 5 and is accepted, and `{ p { name age } a }` has complexity 6 and is rejected with one error at line 1 column 1 (rules 2, 3 and 7).
+
+### 18.3. Introspection
+
+#### 18.3.1. Description
+
+The service can disable the introspection fields `__schema` and `__type`.
+
+#### 18.3.2. Configuration
+
+| Field           | Type      | Default | Meaning                                                                                       |
+|-----------------|-----------|---------|-----------------------------------------------------------------------------------------------|
+| `introspection` | `boolean` | `true`  | `true` allows `__schema` and `__type`. `false` rejects the operations that select them.       |
+
+#### 18.3.3. Behaviour
+
+1. When `introspection` is `true`, `__schema` and `__type(name: String!)` are fields of the `Query` type, and `__typename` is a field of every composite type.
+2. When `introspection` is `false`, validation reports one error per occurrence of `__schema` or `__type` among the top-level selections of the operation, including the selections inside fragments, and including the occurrences that have an alias or that `@skip` removes. Each error is at the location of the field.
+3. When `introspection` is `false`, `__typename` is still available.
+4. The rule applies to the selected operation, whatever its kind.
+5. `__type(name:)` with the name of a type that does not exist returns `null`.
+
+#### 18.3.4. Errors
+
+A rejected introspection field is a validation error with status `400`.
+
+#### 18.3.5. Example: Disabled introspection
+
+With `introspection: false`, `{ __type(name: "Profile") { kind } }` is rejected with one error at line 1 column 3 (rule 2), and `{ __typename }` returns `{"__typename": "Query"}` (rule 3).
+
+### 18.4. Constraint validation
+
+#### 18.4.1. Description
+
+The service checks the constraints (the `ballerina/constraint` annotations) of the input values before it calls a method.
+
+#### 18.4.2. Configuration
+
+| Field        | Type      | Default | Meaning                                                                                   |
+|--------------|-----------|---------|-------------------------------------------------------------------------------------------|
+| `validation` | `boolean` | `true`  | `true` checks the constraints of the arguments. `false` does not check them.              |
+
+#### 18.4.3. Behaviour
+
+1. When `validation` is `true`, the service validates each argument that the request provides against the constraints of the parameter type, after the arguments are coerced to the parameter types and before the method is called.
+2. When at least one argument violates a constraint, the method is not called and the field is `null`. One error is added to the response for each argument that violates a constraint, with the location of the field and the path of the field. The other fields of the operation are executed.
+3. The status of such a response is `200`, because the check runs at execution.
+4. When `validation` is `false`, no constraint is checked and the method is called.
+5. The constraint check also applies to the arguments of subscribe resources, and does not apply to prefetch methods.
+
+#### 18.4.4. Errors
+
+A violation is an error of the response as stated in rule 2. The message names the field and the violated constraints and is _implementation-defined_.
+
+#### 18.4.5. Interactions
+
+- A constraint violation behaves as an error of the field, so the `null` propagation of [Response formatting](#79-response-formatting) applies.
+- The conversion of `ID` arguments (see the type system section) happens at the same point and adds the error `ID cannot represent non ID value` in the same manner; only the first invalid value of an argument is reported.
+
+#### 18.4.6. Example: Constraint violation
+
+For an input record `CIn` with `@constraint:String {minLength: 2}` on `name`, `{ x(c: {name: "a", age: 20}) }` returns `x` as `null`, status `200`, and one error whose path is `["x"]` (rules 2 and 3). With `validation: false` the method is called (rule 4).
+
+## 19. GraphiQL
+
+### 19.1. GraphiQL client
+
+#### 19.1.1. Description
+
+A service can serve the GraphiQL client, a browser page that sends documents to the service. The client is enabled with the `graphiql` field of `@graphql:ServiceConfig`, which has the type `graphql:Graphiql`.
+
+#### 19.1.2. Configuration
+
+| Field | Type | Default | Meaning |
+|---|---|---|---|
+| `enabled` | `boolean` | `false` | Whether the GraphiQL client is served for the service. |
+| `path` | `string` | `"graphiql"` | The path at which the client is served. It is relative to the root of the listener, not to the base path of the service. The leading `/` is optional. A path with several segments is allowed. The path MUST be valid as the path part of a URL, otherwise `attach` returns an error ([19.1.3.](#1913-behaviour) rule 4). |
+| `printUrl` | `boolean` | `true` | Whether the listener prints the URL of the client to the standard output when it starts. |
+
+#### 19.1.3. Behaviour
+
+1. When `enabled` is `true`, attaching the service to a listener also registers the client at `path` on the same listener. The client is served for `GET` requests with the content type `text/html`. Other methods get the status `405`.
+2. A path with or without a leading or trailing `/` addresses the same client. For example `/ui`, `ui` and `ui/` serve the client of `path: "/ui"`.
+3. The page sends its documents to the URL `<scheme>://localhost:<port>/<base path>`. The scheme is `https` when the HTTP listener that the service uses has a `secureSocket`, and `http` otherwise. The host is always `localhost`. The base path is the one the service is attached with, and it is empty when the service is attached without a name.
+4. If `path` is not valid as the path part of a URL (for example, it contains a space), `attach` returns the error `Invalid path provided for GraphiQL client`.
+5. When the service has a subscription type, the page also gets the WebSocket URL `<ws or wss>://localhost:<port>/<base path>`, with `wss` for a secured listener. The page of a service without subscriptions does not get a WebSocket URL, and its content in that place is _implementation-defined_.
+6. If another service is already registered at the path of the client on the listener, including the client of another service with the default path, `attach` returns the error `Error occurred while attaching the GraphiQL endpoint`. Two services with the client enabled on one listener therefore need different paths. A client path equal to the base path of its own service has the same result.
+7. The state of the listener after `attach` returned an error is _unspecified_.
+8. `detach` of the service removes its GraphiQL client together with the GraphQL endpoint.
+9. When the listener starts and the most recent call of `attach` was for a service with the client enabled and `printUrl` set to `true`, the listener prints the line `GraphiQL client ready at <scheme>://localhost:<port>/<path without leading />` to the standard output. Only the service of the most recent `attach` is considered, and this is true even when that call returned an error.
+10. The page loads its scripts and style sheets from `https://unpkg.com` when it is opened in a browser.
+11. The CORS configuration of the service applies to the client path. Whether the authentication configuration of the service applies to the client path is _unspecified_.
+
+#### 19.1.4. Errors
+
+| Condition | Error |
+|---|---|
+| Invalid `path` | `graphql:Error` from `attach`: `Invalid path provided for GraphiQL client`. |
+| Path already registered on the listener | `graphql:Error` from `attach`: `Error occurred while attaching the GraphiQL endpoint`, with the error of the HTTP listener as its cause. |
+| The page cannot be loaded from the resources | An internal server error response with the message of the failure. |
+
+#### 19.1.5. Interactions
+
+- The client is registered with the HTTP listener of the service, so it uses the same port, HTTP version and secure socket settings ([section 3](#3-listener)).
+- Attaching a service with subscriptions requires HTTP/1.1 on the listener, as for any such service ([section 13](#13-subscriptions)).
+
+#### 19.1.6. Example: Client path
+
+With this configuration the client is served at `/tools/gq` and, because `printUrl` is `false`, the listener prints no URL when it starts (rules 1, 2 and 9 of [19.1.3.](#1913-behaviour)).
+
+```ballerina
+import ballerina/graphql;
+
+@graphql:ServiceConfig {
+    graphiql: {enabled: true, path: "tools/gq", printUrl: false}
+}
+service /graphql on new graphql:Listener(9090) {
+    resource function get hello() returns string => "hello";
 }
 ```
+
+## 20. Observability
+
+### 20.1. Enabling observability
+
+#### 20.1.1. Description
+
+A GraphQL service reports metrics and traces through the observability support of the Ballerina runtime, and logs through `ballerina/log`.
+
+#### 20.1.2. Configuration
+
+Metrics and tracing are configured with the runtime configuration of the `ballerina/observe` module and by the observability option of the build, not by the GraphQL module. The GraphQL module has no configuration of its own for observability.
+
+#### 20.1.3. Behaviour
+
+1. The GraphQL module collects metrics tags only when the program is built with observability included and the observability support reports metrics as enabled when the module is initialized. It creates trace contexts only when tracing is reported as enabled. Otherwise it does neither.
+2. The values of these settings are read once, when the module is initialized.
+
+### 20.2. Metrics
+
+#### 20.2.1. Description
+
+The GraphQL module adds tags to the metrics that the runtime keeps for the HTTP request of a GraphQL operation, so that the metrics can be grouped by the operation and its outcome.
+
+#### 20.2.2. Behaviour
+
+1. A request whose document is processed adds the following tags to the metrics of the request.
+
+    | Tag | Value |
+    |---|---|
+    | `graphql_service_operation_name` | The `operationName` of the request, or `anonymous` when the request has none. |
+    | `graphql_service_operation_type` | `query`, `mutation` or `subscription`: the kind of the selected operation. The tag is added only when the document is parsed and validated successfully. |
+    | `graphql_service_errors` | `graphql_service_parsing_error` when the document cannot be parsed, `graphql_service_validation_error` when validation fails, `graphql_service_execution_error` when the response of the execution contains errors. The tag is absent for a request without errors. |
+    | `graphql_service_field_name` | The name of a resolved field qualified with its parent type, such as `Query.hello` or `Person.name`. Fields of introspection and `__typename` are not tagged. |
+
+2. When a request resolves more than one field, the metrics of the request carry one `graphql_service_field_name` value, and which one is _unspecified_.
+3. The tags are added to the metrics that the runtime already keeps for the HTTP request, such as `requests_total`, `response_time_seconds` and `response_errors_total`. The module does not define metrics of its own. The reporter that publishes them (for example Prometheus) is chosen by the runtime configuration.
+
+#### 20.2.3. Example: Tags of a query
+
+The request `{"query": "query Hello { hello }", "operationName": "Hello"}` against a field `hello` of `Query` is tagged with `graphql_service_operation_name=Hello`, `graphql_service_operation_type=query` and `graphql_service_field_name=Query.hello`, and with no error tag (rule 1 of [20.2.2.](#2022-behaviour)).
+
+### 20.3. Tracing
+
+#### 20.3.1. Description
+
+When tracing is enabled, the processing of a document is traced as nested observations, so that a trace shows the time spent in validation, in execution and in the individual resolvers.
+
+#### 20.3.2. Behaviour
+
+1. The processing of a request is observed as two consecutive observations with the service name `graphql:Document`: `validation`, and `execution` with the kind of the operation as its operation type. The observations carry the protocol tag `graphql`.
+2. The observations of the resolvers invoked during execution are children of the observation that is current when they are invoked: of `execution` for root fields, of the interceptor or parent field otherwise.
+3. The execution of a field interceptor or service interceptor, of a prefetch method, and of a field served by the cache are observed with the names of the interceptor, the prefetch method, and `<field name>.cache` respectively.
+4. The attributes of the observations other than those in rules 1 and 3 are _implementation-defined_.
+
+### 20.4. Logging
+
+#### 20.4.1. Description
+
+The module logs through `ballerina/log`, in the module `ballerina/graphql`.
+
+#### 20.4.2. Behaviour
+
+1. An error reported for a field is logged at the `ERROR` level with the message of the error and its stack trace. The error can be returned by a resolver, a prefetch method, a reference resolver or an interceptor.
+2. An error reported for a field whose detail is a `graphql:ErrorDetail` with `extensions` is logged at the `DEBUG` level, with the message and the extensions as JSON and without a stack trace.
+3. A failure of the validation of the input constraints of a field is logged at the `ERROR` level with the message `Input validation failed in the field "<alias>": <message>`. A failure of the validation of an `ID` input is logged at the `ERROR` level with the message `ID cannot represent non ID value: <message>`.
+4. A failure to store a parsed document in the document cache is logged at the `ERROR` level with the message `Failed to cache the document.`
+5. Attaching a service with subscriptions to a listener that the module creates from a port logs the warning `GraphQL is using HTTP 1.1 since the schema contains a subscription type`.
+6. Whether other events are logged, and the messages in rules 3 to 5 beyond those given, are _implementation-defined_.
+
+#### 20.4.3. Example: Logging of field errors
+
+A resolver that returns `error("not found")` produces an `ERROR` entry with the stack trace. A resolver that returns `error graphql:ServiceError("not found", message = "not found", extensions = {code: "NOT_FOUND"})` produces a `DEBUG` entry with the extensions and no stack trace (rules 1 and 2 of [20.4.2.](#2042-behaviour)).
+
+## 21. Client
+
+The `graphql:Client` object sends GraphQL operations to a remote GraphQL service. Queries and mutations travel over HTTP; subscriptions travel over a WebSocket connection that uses the `graphql-transport-ws` subprotocol. The client is `isolated`: its methods can be called concurrently.
+
+### 21.1. Initialisation
+
+#### 21.1.1. Description
+
+Creating a client builds the underlying HTTP client from the configuration, validates the subscription configuration and derives the WebSocket URL. No WebSocket connection is opened at initialisation.
+
+#### 21.1.2. Configuration
+
+The client is created from a service URL and a `ClientConfiguration`. The HTTP-related fields are copied, field by field, into an `http:ClientConfiguration`; each of those fields has the type and defaults of the same-named `http` record (the GraphQL record types `ClientHttp1Settings`, `FollowRedirects`, `PoolConfiguration`, `CacheConfig`, `CircuitBreakerConfig`, `RetryConfig`, `CookieConfig`, `ResponseLimitConfigs`, `ClientSecureSocket` and `ProxyConfig` each include the same-named `http` record). Their semantics are those of the `http` module.
+
+| Field | Type | Default | Meaning |
+|---|---|---|---|
+| `http1Settings` | `ClientHttp1Settings` | `{}` | Passed to the HTTP client as `http1Settings`. |
+| `timeout` | `decimal` | `60` | Seconds to wait for an HTTP response; passed to the HTTP client. Applies to each HTTP request; it does not apply to the subscription connection (see [21.4.2](#2142-configuration)). |
+| `forwarded` | `string` | `"disable"` | Passed to the HTTP client. |
+| `followRedirects` | `FollowRedirects?` | absent | Passed to the HTTP client. |
+| `poolConfig` | `PoolConfiguration?` | absent | Passed to the HTTP client. |
+| `cache` | `CacheConfig` | `{}` | Passed to the HTTP client. |
+| `compression` | `Compression` | `COMPRESSION_AUTO` | Passed to the HTTP client. |
+| `auth` | `ClientAuthConfig?` | absent | Passed to the HTTP client; see [22.3](#223-client-authentication). |
+| `circuitBreaker` | `CircuitBreakerConfig?` | absent | Passed to the HTTP client. |
+| `retryConfig` | `RetryConfig?` | absent | Passed to the HTTP client. |
+| `cookieConfig` | `CookieConfig?` | absent | Passed to the HTTP client. |
+| `responseLimits` | `ResponseLimitConfigs` | `{}` | Passed to the HTTP client. |
+| `secureSocket` | `ClientSecureSocket?` | absent | Passed to the HTTP client; see [22.4](#224-tls-and-mutual-tls). |
+| `proxy` | `ProxyConfig?` | absent | Passed to the HTTP client. |
+| `validation` | `boolean` | `true` | Passed to the HTTP client. It has no effect on data binding to the target type (see [21.3](#213-data-binding)). |
+| `subscription` | `WebSocketConfiguration?` | absent | Configuration of the subscription connection; absent is equivalent to `{}` (all defaults), and subscriptions remain available. See [21.4.2](#2142-configuration). |
+
+The HTTP version of the underlying HTTP client is always HTTP/1.1; it is not configurable. Other fields of `http:ClientConfiguration` are not exposed and keep their `http` defaults.
+
+#### 21.1.3. Behaviour
+
+1. The client sends every query and mutation as an HTTP request to the service URL given at initialisation; the service URL is used as given, including its path.
+2. Initialisation performs the following steps in order and returns the error of the first step that fails: creating the HTTP client; validating `subscription.reconnect` (when present); validating `subscription.keepAlive`; deriving the WebSocket URL.
+3. When the HTTP client cannot be created, initialisation returns an `HttpError` whose cause is the `http` error and whose `body` detail is `()`. For example, a malformed service URL fails in this way.
+4. The reconnection configuration, the keep-alive configuration and the WebSocket URL are validated at initialisation, whether or not `subscribe` is ever called. The validation rules are stated in [21.4.2](#2142-configuration); a violation returns a `ClientError` (not a subtype).
+5. The WebSocket URL is derived from `subscription.serviceUrl` when present, otherwise from the service URL, as follows. A URL beginning with `ws://` or `wss://` is used unchanged. A URL beginning with `http://` or `https://` has that prefix replaced by `ws://` or `wss://` respectively. A URL without the substring `://` is prefixed with `ws://`. Any other URL (including one whose scheme differs only in letter case, or uses another scheme) makes initialisation return a `ClientError`. The comparisons are case-sensitive.
+6. The client keeps one WebSocket connection at most, created by the first `subscribe` call (see [21.4.3](#2143-subscribing)).
+
+#### 21.1.4. Errors
+
+| Condition | Error |
+|---|---|
+| The HTTP client cannot be created | `HttpError` |
+| Invalid `reconnect` or `keepAlive` configuration | `ClientError` |
+| The WebSocket URL cannot be derived | `ClientError` |
+
+#### 21.1.5. Interactions
+
+- `auth` and `secureSocket` apply to the HTTP client only; the subscription connection has separate settings (see [22.3](#223-client-authentication) and [22.4](#224-tls-and-mutual-tls)).
+- `timeout`, `retryConfig`, `circuitBreaker` and the other HTTP fields do not apply to the subscription connection.
+
+#### 21.1.6. Example: WebSocket URL derivation
+
+This example illustrates rule 5.
+
+```ballerina
+graphql:Client c1 = check new ("https://api.example.com/graphql");
+// subscriptions connect to wss://api.example.com/graphql
+
+graphql:Client c2 = check new ("http://localhost:9090/graphql",
+    subscription = {serviceUrl: "ws://localhost:9091/events"});
+// subscriptions connect to ws://localhost:9091/events
+
+graphql:Client|error c3 = new ("ftp://localhost:9090/graphql");
+// c3 is a graphql:ClientError: no WebSocket URL can be derived
+```
+
+### 21.2. Query and mutation operations
+
+#### 21.2.1. Description
+
+`query` and `mutate` send one GraphQL operation over HTTP and bind the response to a target type. Each method accepts only operations of its own kind.
+
+#### 21.2.2. Parameters
+
+| Parameter | Type | Default | Meaning |
+|---|---|---|---|
+| `document` | `string` | Required | The GraphQL document. |
+| `variables` | `map<anydata>?` | `()` | The variables; converted with `toJson`. `()` is sent as JSON `null`. |
+| `operationName` | `string?` | `()` | The name of the operation to execute. `()` is sent as JSON `null`. |
+| `headers` | `map<string\|string[]>?` | `()` | Additional HTTP headers for this request. |
+| `targetType` | `typedesc<GenericResponseWithErrors\|record {}>` | inferred | The type the response is bound to; when omitted it is inferred from the expected type of the call. See [21.3](#213-data-binding). |
+
+`subscribe` has no `headers` parameter (see [21.4.3](#2143-subscribing)).
+
+#### 21.2.3. Behaviour
+
+1. When the client is closed (see [21.5](#215-closing-the-client)), the call returns a `ClientError` and sends nothing.
+2. The client parses `document` with the GraphQL parser of the library before sending anything. A syntax error returns an `InvalidDocumentError` whose `errors` detail holds one `ErrorDetail` with the parser message and location, and whose cause is the parser error.
+3. The client selects the operation to check. When `operationName` is present, the selected operation is the first operation of the document with that name; when no operation has that name the call returns an `InvalidDocumentError`. When `operationName` is absent, the selected operation is the only operation of the document; when the document does not contain exactly one operation (none, or several) the call returns an `InvalidDocumentError`. The `operationName` is checked even when the document contains a single anonymous operation.
+4. When the kind of the selected operation differs from the kind the method accepts (`query` for `query` operations, `mutate` for `mutation` operations), the call returns an `InvalidDocumentError` with one `ErrorDetail` located at the operation, and sends nothing. Operations other than the selected one are not examined, and the document is not validated against the schema by the client; schema validation is performed by the server.
+5. The request is an HTTP `POST` to the service URL with content type `application/json` and the JSON body `{"query": <document>, "variables": <variables or null>, "operationName": <operationName or null>}`. The entries of `headers` are added to the request.
+6. When an HTTP client failure occurs (connection failure, timeout, TLS failure, malformed or unsupported response content, or a response status that the HTTP client reports as an error), the call returns an `HttpError` whose cause is the `http` error. When the failure is a status error, the `body` detail is the response payload; otherwise it is `()`.
+7. When the response status is `400` and its JSON payload has an `errors` field that is an array of error details, the call returns an `InvalidDocumentError` whose `errors` detail is that array. A `400` response whose `errors` field is not such an array is _unspecified_. A response with any other error status is an `HttpError`, whether or not its payload has `errors`.
+8. A response whose content type is not a JSON content type (for example `text/plain`) returns an `HttpError` whose `body` detail is `()`. JSON content types with a suffix, such as `application/graphql-response+json`, are accepted.
+9. When the HTTP client returns a payload, the client binds it to the target type as specified in [21.3](#213-data-binding) and returns the bound value, or a `PayloadBindingError`. A response with status `200` that carries `errors` is not an error of the call: it is bound like any other response.
+10. Redirect responses are handled by the HTTP client according to `followRedirects`; the client adds no behaviour.
+
+#### 21.2.4. Errors
+
+| Condition | Error |
+|---|---|
+| Client closed | `ClientError` |
+| Document syntax error, unknown or ambiguous operation, operation kind mismatch | `InvalidDocumentError` |
+| HTTP client failure, non-JSON content, error status | `HttpError` |
+| Status `400` with GraphQL `errors` | `InvalidDocumentError` |
+| Binding failure | `PayloadBindingError` |
+
+All errors are returned to the caller.
+
+#### 21.2.5. Interactions
+
+- When `auth` is configured, the HTTP client sets the `Authorization` header from it, replacing any `Authorization` entry of `headers` (see [22.3](#223-client-authentication)).
+- `retryConfig` and `circuitBreaker` wrap each HTTP request; their behaviour is that of the `http` module.
+- Errors that a service returns with status `200` are visible only through binding; see [21.3](#213-data-binding).
+
+#### 21.2.6. Example: Query with variables
+
+This example illustrates rules 3 and 5.
+
+```ballerina
+type Result record {|
+    *graphql:GenericResponseWithErrors;
+    record {|record {|string name;|} country;|} data;
+|};
+
+Result r = check c->query(
+    "query A($code: ID!) { country(code: $code) { name } } query B { x }",
+    {code: "LK"}, "A");
+```
+
+The request body is `{"query": "...", "variables": {"code": "LK"}, "operationName": "A"}`.
+
+#### 21.2.7. Example: Operation kind mismatch
+
+This example illustrates rule 4.
+
+```ballerina
+Result|graphql:ClientError r = c->query("mutation { addCountry(name: \"LK\") { code } }");
+// r is a graphql:InvalidDocumentError; no request was sent
+```
+
+### 21.3. Data binding
+
+#### 21.3.1. Description
+
+The client converts the JSON object of a GraphQL response (the object with the `data`, `errors` and `extensions` entries) into the target type.
+
+#### 21.3.2. Behaviour
+
+1. The whole response object is bound, not only its `data` entry; the target type models `data` itself.
+2. The conversion uses the semantics of `lang.value:cloneWithType`: a closed record rejects entries it does not declare, a missing required field fails, `null` fails for a field whose type excludes `()`, and an open record keeps additional entries.
+3. A target type that includes `GenericResponseWithErrors` receives `errors` as `ErrorDetail[]`. A closed target type that has no `errors` field cannot be bound to a response that has an `errors` entry; that is a binding failure. An open record, or a type with an `errors` field, can.
+4. `GenericResponse` and `GenericResponseWithErrors` declare `data` as a record or a `map<json?>`; neither admits `()`. A response whose `data` is `null` (which a service sends when an error in a non-null field propagates to the root) therefore fails to bind to a type that includes either record. A target type that does not include them can declare `data` as nullable. A record that includes the generic types cannot redefine `data` as nullable.
+5. A response without `data` binds when the target type makes `data` optional or is an open record.
+6. A binding failure returns a `PayloadBindingError` whose cause is the conversion error. When the payload is a JSON object with an `errors` entry that converts to `ErrorDetail[]`, the error detail holds `errors`, `data` (the `data` entry or `()`) and `extensions` (the `extensions` entry when it is an object, otherwise `()`). In every other case, including a payload that is not a JSON object, the detail holds only `errors` with the value `()`.
+7. Constraint annotations on the target type are not enforced during binding, whatever the value of the `validation` field of the client configuration.
+8. The same rules apply to each event of a subscription (see [21.4.4](#2144-events-and-stream-termination)).
+
+#### 21.3.3. Compile-time validation
+
+The compiler rejects a call whose `targetType` is not a subtype of `GenericResponseWithErrors|record {}`, such as `json` or `string`, because of the parameter type. The compiler plugin of the library reports no diagnostic for the client.
+
+#### 21.3.4. Errors
+
+A binding failure is a `PayloadBindingError`, returned to the caller (or as the termination value of a subscription stream).
+
+#### 21.3.5. Example: Nullable field and error recovery
+
+This example illustrates rules 3, 4 and 6.
+
+```ballerina
+type Profile record {|string name; int? age;|};
+type ProfileResponse record {|
+    *graphql:GenericResponseWithErrors;
+    record {|Profile profile;|} data;
+|};
+
+ProfileResponse|graphql:ClientError r = c->query("{ profile(id: 7) { name age } }");
+if r is graphql:PayloadBindingError {
+    graphql:ErrorDetail[]? errors = r.detail().errors;
+    json? data = r.detail()?.data;
+}
+```
+
+When the service answers `{"data": null, "errors": [...]}`, binding fails (rule 4) and the detail carries `errors` and `data` (rule 6).
+
+### 21.4. Subscriptions
+
+#### 21.4.1. Description
+
+`subscribe` runs a subscription operation over a WebSocket connection and returns a stream of bound events. A client uses one connection for all its subscriptions, opened by the first `subscribe` call.
+
+#### 21.4.2. Configuration
+
+`WebSocketConfiguration` (the `subscription` field of `ClientConfiguration`):
+
+| Field | Type | Default | Meaning |
+|---|---|---|---|
+| `serviceUrl` | `string?` | absent | The WebSocket URL. When absent it is derived from the service URL (see [21.1.3](#2113-behaviour), rule 5). |
+| `connectionInitPayload` | `map<json>?` | absent | The `payload` of the `connection_init` message. When absent the message has no `payload`. |
+| `connectionInitTimeout` | `decimal` | `60` | Seconds to wait for `connection_ack` after sending `connection_init`. It bounds only that wait; the WebSocket upgrade is bounded by `websocketConfig.handShakeTimeout`. The HTTP `timeout` does not apply. |
+| `reconnect` | `ReconnectConfig?` | absent | Absent disables reconnection. |
+| `pingMessageHandler` | `PingMessageHandler?` | absent | Handler of `ping` messages received from the server. Absent means the client answers each `ping` with a `pong`. |
+| `keepAlive` | `KeepAliveConfig` | `{}` | Client-side keep-alive. |
+| `websocketConfig` | `WebSocketClientConfiguration` | `{}` | Configuration of the underlying `websocket:Client`. |
+
+`ReconnectConfig`:
+
+| Field | Type | Default | Meaning |
+|---|---|---|---|
+| `maxAttempts` | `int` | `5` | Number of reconnection attempts per outage. Must be greater than `0`. |
+| `interval` | `decimal` | `1` | Seconds. Must not be negative. |
+| `backOffFactor` | `float` | `2.0` | Multiplier applied per attempt. Must be greater than `0.0`. |
+| `maxInterval` | `decimal` | `30` | Upper bound in seconds of the wait before an attempt. Must not be less than `interval`. |
+
+`KeepAliveConfig`:
+
+| Field | Type | Default | Meaning |
+|---|---|---|---|
+| `enabled` | `boolean` | `true` | Whether the client sends `ping` messages. When `false` the other two fields are not validated. |
+| `pingInterval` | `decimal` | `15` | Seconds between `ping` messages. Must be greater than `0` when enabled. |
+| `pongTimeout` | `decimal` | `15` | Seconds to wait for a `pong` after each `ping`. Must be greater than `0` when enabled. |
+
+`WebSocketClientConfiguration` mirrors `websocket:ClientConfiguration` without `subProtocols`; it is passed to the `websocket:Client` with `subProtocols` set to `["graphql-transport-ws"]`:
+
+| Field | Type | Default | Meaning |
+|---|---|---|---|
+| `customHeaders` | `map<string>` | `{}` | Headers of the upgrade request. |
+| `readTimeout` | `decimal` | `-1` | Read timeout in seconds. The value `-1` is replaced by `30`; any other value is passed through. A read timeout does not close the connection: the client retries the read. |
+| `writeTimeout` | `decimal` | `-1` | Passed to the `websocket:Client`. |
+| `secureSocket` | `websocket:ClientSecureSocket?` | absent | TLS settings of the WebSocket connection; see [22.4](#224-tls-and-mutual-tls). |
+| `maxFrameSize` | `int` | `65536` | Passed to the `websocket:Client`. |
+| `webSocketCompressionEnabled` | `boolean` | `true` | Passed to the `websocket:Client`. |
+| `handShakeTimeout` | `decimal` | `300` | Seconds to wait for the upgrade response; passed to the `websocket:Client`. |
+| `cookies` | `http:Cookie[]` | absent | Passed to the `websocket:Client`. |
+| `auth` | `websocket:ClientAuthConfig` | absent | Authentication of the upgrade request. |
+| `pingPongHandler` | `websocket:PingPongService` | absent | Handler of WebSocket ping and pong frames (not the protocol-level `ping` and `pong` messages). |
+| `retryConfig` | `websocket:WebSocketRetryConfig?` | absent | Passed to the `websocket:Client`. |
+| `validation` | `boolean` | `true` | Passed to the `websocket:Client`. |
+
+The configuration is validated at initialisation ([21.1.3](#2113-behaviour), rule 4): `ReconnectConfig` violations and `KeepAliveConfig` violations return a `ClientError`; checks are made in the order `maxAttempts`, `interval`, `backOffFactor`, `maxInterval`, then `pingInterval`, `pongTimeout`.
+
+#### 21.4.3. Subscribing
+
+1. When the client is closed, `subscribe` returns a `ClientError`.
+2. The document is checked as in [21.2.3](#2123-behaviour) rules 2 to 4, with the subscription kind required. A violation returns an `InvalidDocumentError`.
+3. The subscription identifier is `id` when given, otherwise a generated UUID. When an active subscription of the client has the same identifier, `subscribe` returns a `SubscriptionError` and sends nothing. An identifier becomes reusable once its stream has ended or been closed.
+4. When no connection exists and none is being established, `subscribe` opens a WebSocket connection to the WebSocket URL with the subprotocol `graphql-transport-ws`, sends `connection_init` (with `connectionInitPayload` when configured), and waits for `connection_ack` for up to `connectionInitTimeout` seconds. It then sends the `subscribe` message with the identifier and the payload `{query, variables, operationName}`, and returns the stream.
+5. All subscriptions of a client share one connection. A `subscribe` call made while the connection is being established or re-established registers its operation and returns without opening a second connection; the operation is subscribed when the connection is established. When establishment fails, the streams of the operations waiting on it terminate with the same error.
+6. A failure to open the connection, a failed or rejected upgrade, a server that closes the connection during the handshake, a first message that is not `connection_ack` (other than `ping` or `pong`), and a handshake that exceeds `connectionInitTimeout` each return a `SubscriptionError` whose cause, when there is one, is the underlying error. The `errors` detail is `()`. The client stays usable: a later `subscribe` opens a new connection.
+7. During the handshake a `ping` message is answered as specified in [21.4.5](#2145-ping-and-keep-alive) and a `pong` message is ignored.
+8. The client configuration `auth`, `secureSocket` and `timeout` do not apply to the WebSocket connection. The upgrade request carries the headers of `websocketConfig.customHeaders`, and `websocketConfig.auth` when configured. Connection-scoped credentials can be sent in `connectionInitPayload`.
+
+#### 21.4.4. Events and stream termination
+
+1. A `next` message with a payload for an active subscription yields one stream element: the payload bound to the target type as specified in [21.3](#213-data-binding).
+2. A `complete` message ends the stream: `next` returns `()`. The subscription is removed.
+3. An `error` message terminates the stream: `next` returns a `SubscriptionError` whose `errors` detail is the message payload when it is an array of error details, or the `errors` entry of the payload when the payload is an object with such an entry, and `()` otherwise. The subscription is removed.
+4. A `next` message without a payload terminates the stream with a `SubscriptionError`. The `errors` detail is `()`.
+5. A binding failure terminates the stream: `next` returns a `PayloadBindingError`, and the client unsubscribes (sends `complete` and removes the subscription).
+6. A service reports an error raised while it produces an event as a `next` message whose payload has `data: null` and `errors`; such an event follows rule 5 for any target type that cannot bind `data: null` (see [21.3.2](#2132-behaviour), rule 4).
+7. Messages that carry an unknown subscription identifier, messages of unknown type, and `next`, `error` or `complete` messages without a string identifier are ignored.
+8. After a terminal value (`()` or an error) has been returned, `next` returns `()` without blocking. Events received before the terminal value are returned first.
+9. The stream's `close` method unsubscribes: it removes the subscription, sends `complete`, ends the stream (`next` returns `()`), and keeps the connection for other subscriptions.
+10. The connection is lost without a `complete` for the subscription: see [21.4.6](#2146-reconnection).
+
+#### 21.4.5. Ping and keep-alive
+
+1. When a `ping` message arrives and no `pingMessageHandler` is configured, the client sends `pong` (no payload).
+2. When a `pingMessageHandler` is configured, the client does not answer; the handler is called in a separate strand with a `PingMessageCaller` and the `ping` payload (a map, or `()` when the payload is absent or not an object). The handler sends the answer by calling the caller's `pong` method with an optional payload; `pong` returns a `SubscriptionError` when the message cannot be sent. An error returned by the handler, or a panic in it, is logged and does not affect the connection.
+3. When `keepAlive.enabled` is `true`, the client sends a `ping` message every `pingInterval` seconds from the moment the connection is established, and treats the connection as lost when no `pong` message arrives within `pongTimeout` seconds of a `ping`. Only a `pong` message resets the timer.
+4. When the connection is lost by keep-alive timeout: if no subscription is active, the client closes the connection; otherwise, when `reconnect` is configured, it closes the connection and starts reconnection ([21.4.6](#2146-reconnection)), and when it is not configured, it terminates every active stream with a `SubscriptionError` and closes the connection.
+5. When `keepAlive.enabled` is `false` the client sends no `ping` message and still answers the server's `ping` messages.
+
+#### 21.4.6. Reconnection
+
+1. When the connection fails abnormally (a read error other than a read timeout) and `reconnect` is not configured, every active stream is terminated with a `SubscriptionError`. The client holds no connection afterwards; a later `subscribe` opens a new one.
+2. When `reconnect` is configured, the client runs up to `maxAttempts` attempts. Attempt `i` (counted from `0`) first waits `min(interval × backOffFactor^i, maxInterval)` seconds, then opens a connection and completes the handshake.
+3. When an attempt succeeds, the client sends a `subscribe` message, with the original identifier and payload, for every active subscription, and the streams continue. Events produced during the outage are not replayed. The attempt count starts again at `0` for the next outage.
+4. When an attempt fails, the next attempt follows. When all attempts fail, every active stream is terminated with a `SubscriptionError`, and the client holds no connection; a later `subscribe` opens a new one.
+5. Reconnection applies to a connection that was established; it does not apply to a failure to establish the first connection ([21.4.3](#2143-subscribing), rule 6).
+6. Closing the client during reconnection abandons it (see [21.5](#215-closing-the-client)). A subscription closed by the user is never resubscribed.
+7. A `subscribe` call made during reconnection registers its operation and returns; the operation is subscribed when reconnection succeeds, or fails with the streams when it is exhausted.
+
+#### 21.4.7. Errors
+
+| Condition | Error |
+|---|---|
+| Client closed | `ClientError` |
+| Document check failure | `InvalidDocumentError` |
+| Duplicate identifier; connection, handshake or protocol failure; server `error` message; connection lost; keep-alive timeout; reconnection exhausted; `next` without payload | `SubscriptionError` |
+| Event binding failure | `PayloadBindingError` |
+
+Errors that occur before the stream exists are returned by `subscribe`; later ones are returned by the stream's `next`.
+
+#### 21.4.8. Interactions
+
+- Reconnection and keep-alive interact as specified in [21.4.5](#2145-ping-and-keep-alive) rule 4. The `websocketConfig.retryConfig` of the WebSocket client is independent of `reconnect`; their combination is _unspecified_.
+- A service that requires authentication for subscriptions is reached with credentials in `websocketConfig` or `connectionInitPayload`; see [22.3](#223-client-authentication).
+
+#### 21.4.9. Example: Reconnection delays
+
+This example illustrates [21.4.6](#2146-reconnection) rule 2.
+
+```ballerina
+graphql:Client c = check new ("http://localhost:9090/g",
+    subscription = {reconnect: {maxAttempts: 4, interval: 1, backOffFactor: 2.0, maxInterval: 5}});
+```
+
+The waits before attempts 0, 1, 2 and 3 are 1, 2, 4 and 5 seconds (the last is capped by `maxInterval`).
+
+#### 21.4.10. Example: Consuming a subscription
+
+This example illustrates [21.4.4](#2144-events-and-stream-termination) rules 1, 2 and 9.
+
+```ballerina
+type Counter record {|
+    *graphql:GenericResponseWithErrors;
+    record {|int counter;|} data?;
+|};
+
+stream<Counter, graphql:ClientError?> s = check c->subscribe("subscription { counter }");
+record {|Counter value;|}|graphql:ClientError? n = s.next();
+// n is a record with one event, a graphql:ClientError, or () when the service completed the subscription
+check s.close();
+```
+
+### 21.5. Closing the client
+
+#### 21.5.1. Description
+
+`close` ends all subscriptions and the WebSocket connection of the client and marks the client as closed.
+
+#### 21.5.2. Behaviour
+
+1. The first `close` call marks the client closed. Calling `close` on a closed client does nothing and returns `()`.
+2. When a connection exists, `close` sends a `complete` message for every active subscription and closes the connection with a normal closure, waiting at most 5 seconds for the close handshake. A failure to send or to complete the close handshake is logged and does not make `close` return an error.
+3. `close` ends every active stream: `next` returns `()` after the events already received.
+4. `close` abandons a reconnection in progress, and a connection being established when `close` is called is closed when the handshake completes.
+5. After `close`, `query`, `mutate`, `subscribe`, `execute` and `executeWithType` return a `ClientError` and send nothing.
+6. `close` does not close the HTTP client; there are no HTTP connections to release other than those of the HTTP client's pool.
+
+#### 21.5.3. Errors
+
+`close` returns `()` in every case above. The conditions under which it returns a `ClientError` are _unspecified_.
+
+#### 21.5.4. Example: Close ends streams
+
+This example illustrates rules 3 and 5.
+
+```ballerina
+stream<Counter, graphql:ClientError?> s = check c->subscribe("subscription { counter }");
+check c->close();
+// s.next() returns () once buffered events are consumed
+Counter|graphql:ClientError r = c->query("{ greeting }");
+// r is a graphql:ClientError
+```
+
+### 21.6. Deprecated operations
+
+#### 21.6.1. Description
+
+> **Deprecated:** `execute` since 1.19.0; `executeWithType` since 1.10.0. Use `query`, `mutate` and `subscribe`.
+
+`execute` and `executeWithType` send a document over HTTP without a local check of the operation kind.
+
+#### 21.6.2. Behaviour
+
+1. Both methods return a `ClientError` when the client is closed. Neither parses the document nor checks the operation name or kind; the request is the HTTP request of [21.2.3](#2123-behaviour) rule 5, and the HTTP-level outcomes of rules 6 to 8 apply (an `InvalidDocumentError` arises only from a `400` response with `errors`).
+2. `execute` accepts a target type that is a subtype of `GenericResponseWithErrors`, `record {}` or `json`, and converts the payload with the semantics of `cloneWithType`. A failure returns a `PayloadBindingError` as specified in [21.3.2](#2132-behaviour) rule 6. With `json` as the target type the raw payload is returned, including its `errors` entry.
+3. `executeWithType` accepts a target type that is a subtype of `GenericResponse`, `record {}` or `json`. When the payload is not a JSON object, it returns a `RequestError`. When the payload has no `errors` entry, a binding failure returns a `RequestError` whose cause is the conversion error. When the payload has an `errors` entry, the payload is bound first, and the bound value is returned when binding succeeds; when binding fails, the call returns a `ServerError` whose detail holds `errors`, `data` and `extensions`, or a `RequestError` when `errors` does not convert to `ErrorDetail[]`.
+
+#### 21.6.3. Errors
+
+`ServerError` is deprecated with `executeWithType` and is returned by no other operation.
+
+### 21.7. Client error types
+
+#### 21.7.1. Description
+
+All errors returned by the client are subtypes of `ClientError`.
+
+#### 21.7.2. Error types
+
+| Type | Supertype | Detail fields | Returned for |
+|---|---|---|---|
+| `ClientError` | `error` | none | Closed client; invalid reconnect, keep-alive or WebSocket URL configuration. |
+| `RequestError` | `ClientError` | none | Payload errors of the deprecated `executeWithType`. |
+| `HttpError` | `RequestError` | `body` (`anydata`) | HTTP-level failures ([21.2.3](#2123-behaviour) rules 6 and 8) and HTTP client creation failure. |
+| `InvalidDocumentError` | `RequestError` | `errors` (`ErrorDetail[]?`) | Local document check failures and `400` responses with `errors`. |
+| `PayloadBindingError` | `ClientError` | `data?` (`json?`), `errors` (`ErrorDetail[]?`), `extensions?` (`map<json>?`) | Binding failures. |
+| `ServerError` (deprecated) | `ClientError` | `data?`, `errors` (`ErrorDetail[]`), `extensions?` | `executeWithType`. |
+| `SubscriptionError` | `ClientError` | `errors` (`ErrorDetail[]?`) | Subscription failures ([21.4.7](#2147-errors)). |
+
+The message text of each error is _implementation-defined_.
+
+## 22. Authentication and TLS
+
+Authentication and authorisation can be applied to a GraphQL service in two ways: declaratively, with the `auth` field of the `ServiceConfig` annotation ([22.1](#221-declarative-listener-authentication)), and imperatively, by user code that calls the authentication handlers of the `http` module ([22.2](#222-imperative-authentication)). A client authenticates with the `auth` field of its configuration ([22.3](#223-client-authentication)). Listeners and clients can use TLS and mutual TLS ([22.4](#224-tls-and-mutual-tls)).
+
+### 22.1. Declarative listener authentication
+
+#### 22.1.1. Description
+
+The `auth` field of `ServiceConfig` lists authentication configurations. The library authenticates the `Authorization` header of each HTTP request to the service and optionally checks the scopes of the caller. Authentication uses the handlers of the `http` module; the library decides which configuration to apply and what response to send.
+
+#### 22.1.2. Configuration
+
+The field `auth` of `GraphqlServiceConfig` has the type `ListenerAuthConfig[]` and is absent by default. Each element is one of the following records. The nested configuration records include the records of the `auth`, `jwt` and `oauth2` modules; their fields and defaults are those of the included records.
+
+| Record | Fields | Scheme | Handler used |
+|---|---|---|---|
+| `FileUserStoreConfigWithScopes` | `fileUserStoreConfig` (`FileUserStoreConfig`), `scopes?` | Basic | `http:ListenerFileUserStoreBasicAuthHandler` |
+| `LdapUserStoreConfigWithScopes` | `ldapUserStoreConfig` (`LdapUserStoreConfig`), `scopes?` | Basic | `http:ListenerLdapUserStoreBasicAuthHandler` |
+| `JwtValidatorConfigWithScopes` | `jwtValidatorConfig` (`JwtValidatorConfig`), `scopes?` | Bearer | `http:ListenerJwtAuthHandler` |
+| `OAuth2IntrospectionConfigWithScopes` | `oauth2IntrospectionConfig` (`OAuth2IntrospectionConfig`), `scopes?` | Bearer | `http:ListenerOAuth2Handler` |
+
+| Field | Type | Default | Meaning |
+|---|---|---|---|
+| `scopes` | `string\|string[]` | absent | Scopes required for authorisation. When absent, authentication alone suffices. Matching is that of the `http` handler for the scheme; an empty array is passed to the handler and rejects every authenticated caller. |
+| `jwtValidatorConfig.scopeKey` | `string` | `"scope"` | The claim that holds the scopes of the JWT. |
+| `oauth2IntrospectionConfig.scopeKey` | `string` | `"scope"` | The introspection response field that holds the scopes. |
+
+#### 22.1.3. Behaviour
+
+1. A service without `auth` performs no authentication.
+2. For a service with `auth`, every `GET` and `POST` request to the service path is authenticated before the request payload is parsed, validated or executed. A rejected request executes no resolver.
+3. A request without an `Authorization` header is rejected as unauthenticated.
+4. The scheme is the text of the header before the first space, compared case-sensitively with `Basic` and `Bearer`. A header with another scheme is rejected as unauthenticated.
+5. The configurations are tried in order. For the scheme `Basic`, configurations other than file user store and LDAP user store configurations are skipped; for `Bearer`, configurations other than JWT and OAuth2 introspection configurations are skipped.
+6. A configuration for which authentication and authorisation succeed accepts the request, and no later configuration is tried. A configuration for which authentication fails is followed by the next one. A configuration for which authentication succeeds and authorisation fails ends the evaluation: the request is rejected as forbidden, and later configurations are not tried.
+7. When no configuration accepts the request and none rejected it as forbidden (including when all were skipped, or when `auth` is empty), the request is rejected as unauthenticated.
+8. A rejected request receives an HTTP response with status `401` when it is rejected as unauthenticated and `403` when it is rejected as forbidden, and a JSON payload `{"errors": [{"message": <text>}]}` with a single error. (The release answers `400` in both cases, see finding E8.) The text is _implementation-defined_; the current texts are "Required authentication information is either missing or not valid for the resource." for unauthenticated and "Access is denied to the requested resource. The user might not have enough permission." for forbidden.
+9. Equal handler configurations share one handler instance for the whole program, across services and requests.
+10. Whether declarative authentication applies to the WebSocket subscription connection of a service is _unspecified_. The order of the context initialiser relative to declarative authentication is _unspecified_.
+
+#### 22.1.4. Errors
+
+Authentication and authorisation failures are reported as HTTP responses (rule 8); no error value is returned to user code.
+
+#### 22.1.5. Interactions
+
+- The context initialiser (`contextInit`) is a separate mechanism; see [22.2](#222-imperative-authentication).
+- The `Authorization` header sent by a client reaches the service unchanged; see [22.3](#223-client-authentication).
+- The GraphiQL endpoint is a separate HTTP service and is not subject to `auth` (see [section 19](#19-graphiql)).
+
+#### 22.1.6. Example: Multiple configurations
+
+This example illustrates rules 5 to 7.
+
+```ballerina
+@graphql:ServiceConfig {
+    auth: [
+        {fileUserStoreConfig: {}, scopes: ["admin"]},
+        {jwtValidatorConfig: {issuer: "wso2", audience: "ballerina", signatureConfig: {certFile: "public.crt"}}, scopes: "admin"}
+    ]
+}
+service /g on l {
+    resource function get greeting() returns string { return "hi"; }
+}
+```
+
+A request with `Authorization: Bearer <jwt>` skips the first configuration and is evaluated against the second. With two Basic configurations `[{scopes: ["a"]}, {scopes: ["b"]}]`, a caller that has scope `b` but not `a` is rejected as forbidden by the first configuration, and the second is not tried.
+
+### 22.2. Imperative authentication
+
+#### 22.2.1. Description
+
+User code authenticates and authorises requests by calling the handlers of the `http` module (for example `http:ListenerJwtAuthHandler`) from the context initialiser or from interceptors. The library does not call the handlers in this approach. `FileUserStoreConfig`, `LdapUserStoreConfig`, `JwtValidatorConfig` and `OAuth2IntrospectionConfig` are the configuration records those handlers accept.
+
+#### 22.2.2. Behaviour
+
+1. The context initialiser receives the `http:RequestContext` and the `http:Request` of the request, including its `Authorization` header.
+2. When the context initialiser of an HTTP request returns an `AuthnError` or an `AuthzError`, the response has status `400` and the payload `{"errors": [<error detail>]}`. When it returns any other error, the response has status `500` and the same payload shape.
+3. When the context initialiser of a WebSocket upgrade request returns an error, the upgrade is rejected and the client's `subscribe` fails with a `SubscriptionError`. The status code of the rejection is _unspecified_.
+4. An error returned by an interceptor or a resolver is an ordinary field error (see [section 9](#9-errors)).
+
+#### 22.2.3. Errors
+
+`AuthnError` and `AuthzError` are distinct subtypes of `graphql:Error`. User code returns them from the context initialiser to mark a request as unauthenticated or unauthorised.
+
+#### 22.2.4. Interactions
+
+- Imperative authentication runs inside request processing; it does not replace declarative authentication, and the two can be combined.
+
+#### 22.2.5. Example: Rejecting a request in the context initialiser
+
+This example illustrates rule 2.
+
+```ballerina
+isolated function ctxInit(http:RequestContext rc, http:Request req) returns graphql:Context|error {
+    if !req.hasHeader("Authorization") {
+        return error graphql:AuthnError("missing credentials");
+    }
+    return new graphql:Context();
+}
+```
+
+The response to a request without the header has status `400` and the payload `{"errors": [{"message": "missing credentials"}]}`.
+
+### 22.3. Client authentication
+
+#### 22.3.1. Description
+
+The `auth` field of the client configuration makes the HTTP client authenticate every request it sends.
+
+#### 22.3.2. Configuration
+
+`auth` has the type `ClientAuthConfig?` and is absent by default. The variants include the like-named records of the `http` module, whose fields and defaults they share.
+
+| Variant | Authorization header produced |
+|---|---|
+| `CredentialsConfig` (`username`, `password`) | `Basic <base64(username:password)>` |
+| `BearerTokenConfig` (`token`) | `Bearer <token>` |
+| `JwtIssuerConfig` | `Bearer <self-signed JWT>`, issued per the configuration |
+| `OAuth2ClientCredentialsGrantConfig`, `OAuth2PasswordGrantConfig`, `OAuth2RefreshTokenGrantConfig`, `OAuth2JwtBearerGrantConfig` (the `OAuth2GrantConfig` union) | `Bearer <access token>`, obtained from the token endpoint |
+
+#### 22.3.3. Behaviour
+
+1. `auth` applies to the HTTP requests of `query`, `mutate`, `execute` and `executeWithType`.
+2. The `Authorization` header produced from `auth` replaces an `Authorization` header supplied in the `headers` argument of a call.
+3. `auth` does not apply to the WebSocket connection of subscriptions ([21.4.3](#2143-subscribing) rule 8).
+4. A service rejection of the credentials is returned as specified in [21.2.3](#2123-behaviour) rule 7 (a `400` response with `errors` payload) or rule 6 (`HttpError` for other error statuses).
+5. When a self-signed JWT cannot be issued (for example, the key file cannot be read), the call returns an `HttpError` whose cause is the `http` error.
+6. A failure to obtain an OAuth2 token at client initialisation returns an error from initialisation ([21.1.3](#2113-behaviour) rule 3); the type of that error is _unspecified_.
+7. The validation of credentials, token caching and refresh behaviour are those of the `http`, `jwt` and `oauth2` modules.
+
+#### 22.3.4. Errors
+
+See [21.7](#217-client-error-types).
+
+#### 22.3.5. Interactions
+
+- `secureSocket` is independent of `auth`; both can be set.
+
+#### 22.3.6. Example: Client with credentials
+
+This example illustrates rule 2.
+
+```ballerina
+graphql:Client c = check new ("http://localhost:9090/g", auth = {username: "bob", password: "bobpw"});
+Result|graphql:ClientError r = c->query("{ greeting }", headers = {"Authorization": "Bearer other"});
+```
+
+The request carries the `Basic` header derived from `auth`.
+
+### 22.4. TLS and mutual TLS
+
+#### 22.4.1. Description
+
+Listeners and clients can protect HTTP and WebSocket connections with TLS, and verify each other with certificates.
+
+#### 22.4.2. Configuration
+
+| Place | Field | Type | Default | Meaning |
+|---|---|---|---|---|
+| Listener | `ListenerConfiguration.secureSocket` | `ListenerSecureSocket?` | absent | Includes `http:ListenerSecureSocket`: `key` (required), `mutualSsl` (`verifyClient`, default `REQUIRE`, and `cert`), `protocol`, `certValidation`, `ciphers`, `shareSession`, `handshakeTimeout`, `sessionTimeout`. Absent means plain HTTP. |
+| Client | `ClientConfiguration.secureSocket` | `ClientSecureSocket?` | absent | Includes `http:ClientSecureSocket`: `enable` (default `true`), `cert`, `key`, `protocol`, `certValidation`, `ciphers`, `verifyHostName` (default `true`), `shareSession`, `handshakeTimeout`, `sessionTimeout`, `serverName`. Applies to HTTP requests only. |
+| Client | `subscription.websocketConfig.secureSocket` | `websocket:ClientSecureSocket?` | absent | TLS settings of the subscription connection. |
+
+The semantics, defaults and special values of the sub-fields are those of the `http` and `websocket` records.
+
+#### 22.4.3. Behaviour
+
+1. A listener created from a port with `secureSocket` serves HTTPS, and its WebSocket service, when the schema has a subscription type, is served as `wss` on the same port. A listener without `secureSocket` serves HTTP and `ws`.
+2. A listener created from an `http:Listener` uses the TLS settings of that listener. Passing configuration arguments together with an `http:Listener` is rejected at compile time (see [22.4.4](#2244-compile-time-validation)).
+3. With `mutualSsl` and `verifyClient` set to `REQUIRE`, a client that presents no certificate trusted by `mutualSsl.cert` has its connection closed before any GraphQL processing, and the client call fails with an `HttpError`. With `OPTIONAL`, a client without a certificate is accepted, and a client with a trusted certificate is accepted.
+4. A client request to an `https` URL verifies the server certificate against `secureSocket.cert` when present, otherwise against the default trust of the runtime. A failure to establish TLS returns an `HttpError` whose cause is the TLS error. A client that supplies `secureSocket.key` presents that certificate to the server, which enables mutual TLS.
+5. A request with an `http` URL to a TLS port, or with an `https` URL to a plain port, fails with an `HttpError`.
+6. The WebSocket connection uses `subscription.websocketConfig.secureSocket`, not `secureSocket`. A client configured with only `secureSocket` therefore cannot connect over `wss` to a server whose certificate the default trust does not accept: `subscribe` returns a `SubscriptionError`. Conversely, `websocketConfig.secureSocket` does not apply to HTTP requests.
+7. The WebSocket URL scheme is `wss` when it is derived from an `https` URL ([21.1.3](#2113-behaviour) rule 5).
+
+#### 22.4.4. Compile-time validation
+
+The diagnostic `GRAPHQL_109` for a listener created from an `http:Listener` that also receives configuration arguments is specified in [3.4. Compile-time validation](#34-compile-time-validation).
+
+#### 22.4.5. Errors
+
+| Condition | Error |
+|---|---|
+| TLS failure of an HTTP request | `HttpError` |
+| TLS failure of the subscription connection | `SubscriptionError` |
+| Invalid listener TLS configuration (for example an unreadable key file) | `graphql:Error` from the listener (see [section 3](#3-listener)) |
+
+#### 22.4.6. Interactions
+
+- TLS is independent of authentication; mutual TLS authenticates the peer's certificate, and `auth` authenticates the request.
+- A schema with a subscription type forces HTTP/1.1 on a listener created from a port (see [section 3](#3-listener)).
+
+#### 22.4.7. Example: TLS for queries and subscriptions
+
+This example illustrates rule 6.
+
+```ballerina
+graphql:Client c = check new ("https://localhost:9523/g",
+    secureSocket = {cert: "ca.crt"},
+    subscription = {websocketConfig: {secureSocket: {cert: "ca.crt"}}});
+```
+
+Without the `subscription` entry, queries succeed and `subscribe` fails when `ca.crt` is the only trust anchor of the server.
+
+
+## 23. Security considerations
+
+This section collects the security-relevant behaviour and defaults that are specified in the sections referenced. It does not add rules.
+
+- A listener created from a port number serves plain HTTP unless `secureSocket` is configured ([3.2](#32-configuration), [22.4](#224-tls-and-mutual-tls)). Subscription connections use the TLS settings of the underlying HTTP listener.
+- Authentication and authorisation of requests is configured with the `auth` field of the service configuration, or implemented in the context initialiser ([22.1](#221-declarative-listener-authentication), [22.2](#222-imperative-authentication)). When `auth` is absent, requests are not authenticated by the library.
+- The depth of operations is not limited unless `maxQueryDepth` is configured, and the complexity limit applies only when a query complexity configuration is present ([18](#18-validation-limits)).
+- Introspection is enabled by default and GraphiQL is disabled by default ([18.3](#183-introspection), [19](#19-graphiql)).
+- Argument constraints declared with the `ballerina/constraint` module are checked by default ([18.4](#184-constraint-validation)).
+- The client passes `auth` and `secureSocket` to the underlying HTTP client ([22.3](#223-client-authentication), [22.4](#224-tls-and-mutual-tls)).
+
+## References
+
+- [GraphQL specification, October 2021](https://spec.graphql.org/October2021/)
+- [GraphQL over HTTP](https://graphql.github.io/graphql-over-http/)
+- [GraphQL over WebSocket protocol (`graphql-transport-ws`)](https://github.com/enisdenjo/graphql-ws/blob/master/PROTOCOL.md)
+- [Apollo Federation subgraph specification](https://www.apollographql.com/docs/federation/subgraph-spec/)
+- [RFC 2119](https://www.rfc-editor.org/rfc/rfc2119) and [RFC 8174](https://www.rfc-editor.org/rfc/rfc8174)
